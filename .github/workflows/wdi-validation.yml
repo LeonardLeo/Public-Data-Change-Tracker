@@ -1,0 +1,37 @@
+name: WDI validation
+on:
+  push:
+    branches: [development/wdi-archive-ingestion]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - name: Validate uploaded WDI workbooks
+        run: |
+          python -m tracker.wdi data/WDI_excel_2025_01_28/WDIEXCEL.xlsx 2025-01-28 https://databank.worldbank.org/data/download/Archive/WDI_excel_2025_01_28.zip
+          python -m tracker.wdi data/WDI_excel_2025_12_19/WDIEXCEL.xlsx 2025-12-19 https://databank.worldbank.org/data/download/Archive/WDI_excel_2025_12_19.zip
+          python -m tracker report 2025-01-28 2025-12-19 comparison.html
+      - name: Verify snapshot integrity
+        run: |
+          python - <<'PY'
+          from tracker.core import connect, compare
+          with connect('releases.sqlite') as db:
+              assert db.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
+              result = compare(db, '2025-01-28', '2025-12-19')
+              assert len(result['manifests']) == 2
+              assert all(m['observations'] > 0 for m in result['manifests'])
+              assert sum(result['counts'].values()) > 0
+              assert len(result['changes']) == sum(v for k,v in result['counts'].items() if k != 'unchanged')
+              print('Snapshot integrity and comparison reconciliation passed.')
+          PY
