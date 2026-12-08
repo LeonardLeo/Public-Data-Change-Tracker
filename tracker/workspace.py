@@ -1,0 +1,111 @@
+"""Read-only local review workspace with bounded server-side queries."""
+import argparse
+import json
+import sqlite3
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit, parse_qs
+from .core import connect, compare
+
+class Store:
+    def __init__(self, source, before, after, artifacts):
+        self.db=sqlite3.connect(':memory:',check_same_thread=False)
+        self.db.execute('CREATE TABLE review (id INTEGER PRIMARY KEY, view TEXT, economy TEXT, indicator TEXT, status TEXT, search TEXT, payload TEXT)')
+        self.db.execute('CREATE INDEX review_filter ON review(view,indicator,status,economy,id)')
+        self.db.execute('CREATE INDEX review_economy ON review(view,economy,id)')
+        with connect(source) as source_db: data=compare(source_db,before,after)
+        self.summary={k:data[k] for k in ('releases','counts','manifests')}
+        self.summary['views']={}
+        self.add('revisions',data['changes'])
+        self.summary['indicators']=sorted({x['indicator'] for x in data['changes']})
+        self.summary['economies']=sorted({x['economy'] for x in data['changes']})
+        self.summary['statuses']=sorted(data['counts'].keys()-{'unchanged'})
+        self.summary['metadata_available']=False
+        self.summary['ranking_available']=False
+        for name in ('metadata','ranking','benchmark','source-check'):
+            path=Path(artifacts)/(name+'.json')
+            if not path.is_file(): continue
+            doc=json.loads(path.read_text())
+            if name=='source-check':
+                # Legacy source-check artifact lacks release identifiers.
+                continue
+            if doc.get('releases')!=[before,after]: continue
+            if name=='metadata':
+                expected=[m['workbook_sha256'] for m in data['manifests']]
+                if doc.get('workbook_sha256')!=expected: continue
+                records=[dict(r,table=table,status=r['kind'],
+                              indicator=r['code'] if table=='series' else '',
+                              economy=r['code'] if table=='country' else '')
+                         for table in ('series','country') for r in doc[table]['changes']]
+                self.add('metadata',records)
+                self.summary['metadata_available']=True
+            elif name=='ranking':
+                # Validate every ranked value against the exact current snapshot.
+                revisions={(r['economy'],r['indicator'],r['year']):(r['old'],r['new'])
+                           for r in data['changes'] if r['status']=='revised'}
+                rows=doc['review_queue']
+                if not all(revisions.get((r['economy'],r['indicator'],r['year']))==(r['old'],r['new']) for r in rows):
+                    continue
+                self.add('ranking',[dict(r,status='flagged' if r['flag'] else 'review') for r in rows])
+                self.summary['ranking_available']=True
+                self.summary['models']=doc['per_indicator']
+            else:
+                self.summary['benchmark']=doc.get('macro_average',{})
+        self.db.commit()
+
+    def add(self,view,records):
+        self.db.executemany('INSERT INTO review(view,economy,indicator,status,search,payload) VALUES (?,?,?,?,?,?)',
+            ((view,r.get('economy',''),r.get('indicator',''),r.get('status',''),
+              ' '.join(str(r.get(k,'')) for k in ('economy','indicator','code','field','year','status')).lower(),
+              json.dumps(r,ensure_ascii=False)) for r in records))
+        self.summary['views'][view]=len(records)
+
+    def query(self,view,params):
+        if view not in ('revisions','metadata','ranking'): raise ValueError('Unknown view')
+        get=lambda k,default='':params.get(k,[default])[0]
+        offset=int(get('offset','0')); limit=int(get('limit','25'))
+        if offset<0 or not 1<=limit<=100: raise ValueError('Invalid page')
+        where=['view=?']; args=[view]
+        for key in ('economy','indicator','status'):
+            value=get(key)
+            if value: where.append(key+'=?');args.append(value)
+        q=get('q').lower().strip()
+        if len(q)>100: raise ValueError('Search too long')
+        if q: where.append('instr(search,?)>0');args.append(q)
+        clause=' AND '.join(where)
+        count=self.db.execute('SELECT count(*) FROM review WHERE '+clause,args).fetchone()[0]
+        rows=self.db.execute('SELECT payload FROM review WHERE '+clause+' ORDER BY id LIMIT ? OFFSET ?',args+[limit,offset])
+        return {'total':count,'offset':offset,'limit':limit,'rows':[json.loads(r[0]) for r in rows]}
+
+def handler_for(store):
+    html=(Path(__file__).resolve().parent.parent/'web'/'workspace.html').read_bytes()
+    class Handler(BaseHTTPRequestHandler):
+        def send(self,status,kind,payload):
+            self.send_response(status);self.send_header('Content-Type',kind)
+            self.send_header('Content-Length',str(len(payload)));self.send_header('Cache-Control','no-store')
+            self.send_header('X-Content-Type-Options','nosniff')
+            self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'")
+            self.end_headers();self.wfile.write(payload)
+        def do_GET(self):
+            url=urlsplit(self.path)
+            try:
+                if url.path=='/': self.send(200,'text/html; charset=utf-8',html);return
+                if url.path=='/api/summary': data=store.summary
+                elif url.path.startswith('/api/review/'): data=store.query(url.path.split('/')[-1],parse_qs(url.query))
+                else: self.send(404,'text/plain',b'Not found');return
+                self.send(200,'application/json',json.dumps(data,allow_nan=False).encode())
+            except (ValueError,IndexError):
+                self.send(400,'application/json',b'{"error":"Invalid request"}')
+    return Handler
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('before');p.add_argument('after')
+    p.add_argument('--db',default='releases.sqlite');p.add_argument('--artifacts',default='artifacts')
+    p.add_argument('--port',type=int,default=8000);a=p.parse_args()
+    store=Store(a.db,a.before,a.after,a.artifacts)
+    server=ThreadingHTTPServer(('127.0.0.1',a.port),handler_for(store))
+    print(f'Workspace: http://127.0.0.1:{a.port}',flush=True)
+    try: server.serve_forever()
+    except KeyboardInterrupt: pass
+    finally: server.server_close();store.db.close()
+if __name__=='__main__':main()
