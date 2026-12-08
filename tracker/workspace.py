@@ -2,10 +2,12 @@
 import argparse
 import json
 import sqlite3
+from contextlib import closing
+from .history import readonly, catalog, options, history
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
-from .core import connect, compare
+from .core import compare
 
 class Store:
     def __init__(self, source, before, after, artifacts):
@@ -13,9 +15,15 @@ class Store:
         self.db.execute('CREATE TABLE review (id INTEGER PRIMARY KEY, view TEXT, economy TEXT, indicator TEXT, status TEXT, search TEXT, payload TEXT)')
         self.db.execute('CREATE INDEX review_filter ON review(view,indicator,status,economy,id)')
         self.db.execute('CREATE INDEX review_economy ON review(view,economy,id)')
-        with connect(source) as source_db: data=compare(source_db,before,after)
+        self.source=Path(source).resolve()
+        with closing(readonly(self.source)) as source_db:
+            data=compare(source_db,before,after)
+            self.catalog=catalog(source_db,after)
+            history_options=options(source_db,self.catalog)
         self.summary={k:data[k] for k in ('releases','counts','manifests')}
         self.summary['views']={}
+        self.summary['history_releases']=self.catalog
+        self.summary['history_options']=history_options
         self.add('revisions',data['changes'])
         self.summary['indicators']=sorted({x['indicator'] for x in data['changes']})
         self.summary['economies']=sorted({x['economy'] for x in data['changes']})
@@ -56,6 +64,11 @@ class Store:
                     self.summary['benchmark']=doc.get('macro_average',{})
         self.db.commit()
 
+    def history(self,params):
+        get=lambda key,default='':params.get(key,[default])[0]
+        with closing(readonly(self.source)) as db:
+            return history(db,self.catalog,get('economy'),get('indicator'),get('cutoff',self.catalog[-1]['id']),int(get('start','1960')),int(get('end','2025')))
+
     def add(self,view,records):
         self.db.executemany('INSERT INTO review(view,economy,indicator,status,search,payload) VALUES (?,?,?,?,?,?)',
             ((view,r.get('economy',''),r.get('indicator',''),r.get('status',''),
@@ -94,6 +107,7 @@ def handler_for(store):
             try:
                 if url.path=='/': self.send(200,'text/html; charset=utf-8',html);return
                 if url.path=='/api/summary': data=store.summary
+                elif url.path=='/api/history': data=store.history(parse_qs(url.query))
                 elif url.path.startswith('/api/review/'): data=store.query(url.path.split('/')[-1],parse_qs(url.query))
                 else: self.send(404,'text/plain',b'Not found');return
                 self.send(200,'application/json',json.dumps(data,allow_nan=False).encode())
