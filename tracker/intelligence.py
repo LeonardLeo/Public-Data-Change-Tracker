@@ -66,6 +66,7 @@ def rank(result,seed=42):
                            'flag':bool(scores.flags[pos]),'baseline':float(baseline[pos]),'features':features})
     return {'method':'BuildML IsolationForest','buildml_version':version('buildml'),'seed':seed,
             'releases':[r['id'] for r in result['releases']],
+            'snapshot_sha256':[r['sha256'] for r in result['releases']],
             'features':list(FEATURES),'per_indicator':summaries,'skipped':skipped,
             'review_queue':ranked,
             'interpretation':'Exploratory cross-sectional holdout within one release pair. Aggregates may overlap constituent economies. Scores are not error probabilities or comparable across indicators. No future-release validation or confirmed error labels; top-k overlap is agreement, not accuracy.'}
