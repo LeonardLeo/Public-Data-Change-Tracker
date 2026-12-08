@@ -32,7 +32,7 @@ def run(db,reference,seed=42):
     import pandas as pd
     from sklearn.ensemble import IsolationForest
     from buildml import Session
-    releases=catalog(db,reference)
+    releases=[r for r in catalog(db,reference) if r['id']<=reference]
     training_pairs,test_pair=pairs_for(releases)
     train,train_audit=load_revisions(db,training_pairs)
     test,test_audit=load_revisions(db,[test_pair])
