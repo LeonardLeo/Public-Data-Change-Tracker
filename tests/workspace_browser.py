@@ -21,6 +21,9 @@ def main():
                 page.on('pageerror',lambda e:errors.append(str(e)))
                 page.goto(url)
                 expect(page.locator('#heatmap tbody tr')).to_have_count(10)
+                expect(page.locator('#data-credit')).to_contain_text('The World Bank')
+                expect(page.locator('body')).not_to_contain_text('not a World Bank service')
+                expect(page.locator('body')).not_to_contain_text('not an official World Bank service')
                 if width<=950:
                     page.locator('.overview-tabs [data-focus=magnitude]').click()
                     expect(page.locator('#magnitude-bars')).to_be_visible()

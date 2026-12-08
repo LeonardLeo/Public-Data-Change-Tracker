@@ -191,3 +191,6 @@ comparison.html
 artifacts/
 
 .review-cache/
+
+# Generated offline example screenshots
+demo/*.png
