@@ -6,6 +6,7 @@ from pathlib import Path
 from openpyxl import load_workbook
 from .core import connect
 from .wdi import digest
+from .annotations import SPECS,read_notes,compare_notes
 
 def normalize(value):
     return re.sub(r'\s+', ' ', str(value or '').strip()).casefold()
@@ -83,14 +84,16 @@ def audit(db,before,after,earlier_path,later_path):
         try:
             tables.append({'release':day,'sha256':manifest['workbook_sha256'],
                 'series':read_table(wb,'series',indicators,{'series code','indicator code','code'}),
-                'country':read_table(wb,'country',economies,{'country code','economy code','code'})})
+                'country':read_table(wb,'country',economies,{'country code','economy code','code'}),
+                'annotations':{name:read_notes(wb,name,economies,indicators,manifest['scope']['start'],manifest['scope']['end']) for name in SPECS}})
         finally: wb.close()
     a,b=tables
     return {'releases':[before,after],'workbook_sha256':[a['sha256'],b['sha256']],
             'series':compare_tables(a['series'],b['series']),
             'country':compare_tables(a['country'],b['country']),
+            'annotations':{name:compare_notes(a['annotations'][name],b['annotations'][name]) for name in SPECS},
             'country_classification':{'earlier':classify_country(a['country']),'later':classify_country(b['country'])},
-            'limitations':'Text differences are not proof of methodology changes. Footnote, series-time and country-series tables are not compared. Whitespace and case-only differences are ignored.'}
+            'limitations':'Text differences are not proof of methodology changes. Supplemental annotations are compared only when recognized composite keys exist; unparsed years are reported. Whitespace and case-only differences are ignored.'}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('before');p.add_argument('after')
@@ -100,4 +103,5 @@ def main():
     with connect(a.db) as db: result=audit(db,a.before,a.after,a.earlier_workbook,a.later_workbook)
     out=Path(a.output);out.parent.mkdir(parents=True,exist_ok=True);out.write_text(json.dumps(result,indent=2),encoding='utf-8')
     print(json.dumps({k:{'comparable':result[k]['comparable'],'changes':len(result[k]['changes']),'earlier_records':result[k].get('earlier_records'),'later_records':result[k].get('later_records')} for k in ('series','country')},indent=2))
+    print(json.dumps({k:{x:v for x,v in item.items() if x!='changes'}|{'changes':len(item['changes'])} for k,item in result['annotations'].items()},indent=2))
 if __name__=='__main__': main()

@@ -56,6 +56,12 @@ def main():
                 expect(page.locator('#record')).to_contain_text('kind')
                 page.screenshot(path=out/f'{label}-metadata.png',full_page=True)
                 if width<=850:page.locator('#close').click()
+                if any(x['comparable'] for x in store.summary.get('annotation_coverage',{}).values()):
+                    page.locator('[data-view=annotations]').click()
+                    expect(page.locator('#heading')).to_have_text('Archived source notes')
+                    total=store.summary['views']['annotations']
+                    expect(page.locator('#page')).to_contain_text('of '+format(total,',') if total else '0 records')
+                    page.screenshot(path=out/f'{label}-annotations.png',full_page=True)
                 page.locator('[data-view=ranking]').click()
                 expect(page.locator('#page')).to_contain_text('of 500')
                 page.locator('#tbody button').first.click();expect(page.locator('#record')).to_contain_text('score')

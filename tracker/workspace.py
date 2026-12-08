@@ -66,6 +66,10 @@ class Store:
                               economy=r['code'] if table=='country' else '')
                          for table in ('series','country') for r in doc[table]['changes']]
                 self.add('metadata',records)
+                annotations=doc.get('annotations',{})
+                self.summary['annotation_coverage']={name:{k:v for k,v in item.items() if k!='changes'}|{'change_count':len(item['changes'])} for name,item in annotations.items()}
+                notes=[dict(row,table=name,status=row['kind']) for name,item in annotations.items() for row in item['changes']]
+                self.add('annotations',notes)
                 self.summary['metadata_available']=True
                 self.summary['economy_classification']=doc.get('country_classification',{}).get('later',{})
             elif name=='ranking':
@@ -123,7 +127,7 @@ class Store:
         self.summary['views'][view]=len(records)
 
     def query(self,view,params):
-        if view not in ('revisions','metadata','ranking','patterns'): raise ValueError('Unknown view')
+        if view not in ('revisions','metadata','ranking','patterns','annotations'): raise ValueError('Unknown view')
         get=lambda k,default='':params.get(k,[default])[0]
         offset=int(get('offset','0')); limit=int(get('limit','25'))
         if offset<0 or not 1<=limit<=100: raise ValueError('Invalid page')
@@ -133,7 +137,7 @@ class Store:
             if value: where.append(key+'=?');args.append(value)
         scope=get('scope')
         if scope:
-            if scope not in ('aggregate','region assigned','unclassified') or view=='metadata':raise ValueError('Invalid economy scope')
+            if scope not in ('aggregate','region assigned','unclassified') or view in ('metadata','annotations'):raise ValueError('Invalid economy scope')
             classified=self.summary['economy_classification']
             codes=[code for code in self.summary['economies'] if classified.get(code,{}).get('scope','unclassified')==scope]
             if not codes:return {'total':0,'offset':offset,'limit':limit,'rows':[]}
@@ -150,7 +154,7 @@ class Store:
         count=self.db.execute('SELECT count(*) FROM review WHERE '+clause,args).fetchone()[0]
         rows=self.db.execute('SELECT payload FROM review WHERE '+clause+' ORDER BY id LIMIT ? OFFSET ?',args+[limit,offset])
         payload=[json.loads(r[0]) for r in rows]
-        if view!='metadata':
+        if view not in ('metadata','annotations'):
             for row in payload:
                 classification=self.summary['economy_classification'].get(row.get('economy'),{})
                 row['economy_scope']=classification.get('scope','unclassified')
