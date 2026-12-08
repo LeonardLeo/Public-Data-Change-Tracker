@@ -1,1 +1,1 @@
-Screenshots from the real-data browser validation at commit 12288c97b66d9a3e2adad16248a082402539a1da. See https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48031226968. No synthetic observations are shown in these screenshots.
+Screenshots from verified browser run 48037956994, source commit ffd2e28265e0a1ae9252f89624a1d5e077bf2ab1.
