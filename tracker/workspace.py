@@ -1,7 +1,10 @@
-"""Read-only local review workspace with bounded server-side queries."""
+"""Local research workspace: immutable source queries and separate decision journal."""
 import argparse
 import json
 import sqlite3
+import secrets
+import re
+from .journal import Journal, Conflict, record_key
 from contextlib import closing
 from .history import readonly, catalog, options, history
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -10,18 +13,24 @@ from urllib.parse import urlsplit, parse_qs
 from .core import compare
 
 class Store:
-    def __init__(self, source, before, after, artifacts):
+    def __init__(self, source, before, after, artifacts, journal_path=None):
         self.db=sqlite3.connect(':memory:',check_same_thread=False)
         self.db.execute('CREATE TABLE review (id INTEGER PRIMARY KEY, view TEXT, economy TEXT, indicator TEXT, status TEXT, search TEXT, payload TEXT)')
         self.db.execute('CREATE INDEX review_filter ON review(view,indicator,status,economy,id)')
         self.db.execute('CREATE INDEX review_economy ON review(view,economy,id)')
         self.source=Path(source).resolve()
+        decision_path=Path(journal_path).resolve() if journal_path else self.source.with_name(self.source.stem+'-decisions.sqlite')
+        if decision_path==self.source or (decision_path.exists() and decision_path.samefile(self.source)):raise ValueError('Journal must not be the source database')
+        self.journal=Journal(decision_path)
+        self.token=secrets.token_urlsafe(32)
         with closing(readonly(self.source)) as source_db:
             data=compare(source_db,before,after)
             self.catalog=catalog(source_db,after)
             history_options=options(source_db,self.catalog)
         self.summary={k:data[k] for k in ('releases','counts','manifests')}
         self.summary['views']={}
+        self.summary['decision_token']=self.token
+        self.keys=set()
         self.summary['history_releases']=self.catalog
         self.summary['history_options']=history_options
         self.add('revisions',data['changes'])
@@ -63,13 +72,33 @@ class Store:
                 if doc.get('snapshot_sha256')==[r['sha256'] for r in data['releases']]:
                     self.summary['benchmark']=doc.get('macro_average',{})
         self.db.commit()
+        temporal_path=Path(artifacts)/'temporal.json'
+        if temporal_path.is_file():
+            doc=json.loads(temporal_path.read_text())
+            observed={r['id']:r['sha256'] for r in self.catalog}
+            ids=doc.get('releases',[]); hashes=doc.get('snapshot_sha256',[])
+            if len(ids)>=4 and len(ids)==len(hashes) and all(observed.get(k)==v for k,v in zip(ids,hashes)):
+                self.summary['temporal']={k:doc[k] for k in ('training_pairs','test_pair','macro_average','limitations')}
+
 
     def history(self,params):
         get=lambda key,default='':params.get(key,[default])[0]
         with closing(readonly(self.source)) as db:
             return history(db,self.catalog,get('economy'),get('indicator'),get('cutoff',self.catalog[-1]['id']),int(get('start','1960')),int(get('end','2025')))
 
+    def decision(self,key):
+        if key not in self.keys:raise ValueError('Unknown observation')
+        return self.journal.get(key)
+
+    def save_decision(self,key,state,note,expected):
+        if not isinstance(key,str) or key not in self.keys:raise ValueError('Unknown observation')
+        return self.journal.append(key,state,note,expected)
+
     def add(self,view,records):
+        if view in ('revisions','ranking'):
+            for r in records:
+                r['decision_key']=record_key(self.summary['releases'],r)
+                self.keys.add(r['decision_key'])
         self.db.executemany('INSERT INTO review(view,economy,indicator,status,search,payload) VALUES (?,?,?,?,?,?)',
             ((view,r.get('economy',''),r.get('indicator',''),r.get('status',''),
               ' '.join(str(r.get(k,'')) for k in ('economy','indicator','code','field','year','status')).lower(),
@@ -102,11 +131,28 @@ def handler_for(store):
             self.send_header('X-Content-Type-Options','nosniff')
             self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'")
             self.end_headers();self.wfile.write(payload)
+        def local_host(self):
+            return self.headers.get('Host') in (f'127.0.0.1:{self.server.server_port}',f'localhost:{self.server.server_port}')
+        def do_POST(self):
+            if not self.local_host() or self.headers.get('Origin')!='http://'+self.headers.get('Host','') or not secrets.compare_digest(self.headers.get('X-Review-Token',''),store.token):
+                self.send(403,'application/json',b'{"error":"Forbidden"}');return
+            if self.path!='/api/decision':self.send(404,'text/plain',b'Not found');return
+            try:
+                n=int(self.headers.get('Content-Length','0'))
+                if not 0<n<=8192 or self.headers.get_content_type()!='application/json':raise ValueError('Invalid body')
+                doc=json.loads(self.rfile.read(n))
+                if not isinstance(doc,dict):raise ValueError('Invalid body')
+                result=store.save_decision(doc.get('key'),doc.get('state'),doc.get('note'),doc.get('expected'))
+                self.send(200,'application/json',json.dumps(result).encode())
+            except Conflict as exc:self.send(409,'application/json',json.dumps({'error':str(exc)}).encode())
+            except (ValueError,TypeError,UnicodeError):self.send(400,'application/json',b'{"error":"Invalid decision; check state and note"}')
         def do_GET(self):
+            if not self.local_host():self.send(403,'text/plain',b'Forbidden');return
             url=urlsplit(self.path)
             try:
                 if url.path=='/': self.send(200,'text/html; charset=utf-8',html);return
                 if url.path=='/api/summary': data=store.summary
+                elif url.path=='/api/decision':data=store.decision(parse_qs(url.query).get('key',[''])[0])
                 elif url.path=='/api/history': data=store.history(parse_qs(url.query))
                 elif url.path.startswith('/api/review/'): data=store.query(url.path.split('/')[-1],parse_qs(url.query))
                 else: self.send(404,'text/plain',b'Not found');return
@@ -118,8 +164,8 @@ def handler_for(store):
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('before');p.add_argument('after')
     p.add_argument('--db',default='releases.sqlite');p.add_argument('--artifacts',default='artifacts')
-    p.add_argument('--port',type=int,default=8000);a=p.parse_args()
-    store=Store(a.db,a.before,a.after,a.artifacts)
+    p.add_argument('--port',type=int,default=8000);p.add_argument('--journal',default=None);a=p.parse_args()
+    store=Store(a.db,a.before,a.after,a.artifacts,a.journal)
     server=ThreadingHTTPServer(('127.0.0.1',a.port),handler_for(store))
     print(f'Workspace: http://127.0.0.1:{a.port}',flush=True)
     try: server.serve_forever()
