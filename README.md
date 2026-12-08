@@ -26,7 +26,7 @@ python -m tracker.wdi raw/WDI_excel_2025_12_19.zip 2025-12-19 https://databank.w
 python -m tracker report 2025-01-28 2025-12-19 comparison.html
 ```
 
-Adjust local filenames as needed. The importer accepts an XLSX workbook or a ZIP containing one XLSX file. If the archive has several workbooks, extract the data workbook locally and supply it directly. The default scope is ten health and development indicators from 1960 to 2025. Use the same `--start`, `--end` and `--indicators` options for both releases.
+For the extracted workbooks already present locally, use `data/WDI_excel_2025_01_28/WDIEXCEL.xlsx` and `data/WDI_excel_2025_12_19/WDIEXCEL.xlsx` in place of the ZIP paths. Adjust local filenames as needed. The importer accepts an XLSX workbook or a ZIP containing one XLSX file. If the archive has several workbooks, extract the data workbook locally and supply it directly. The default scope is ten health and development indicators from 1960 to 2025. Use the same `--start`, `--end` and `--indicators` options for both releases.
 
 Imports are transactional and idempotent. A previously imported release cannot be overwritten with different source bytes or a different extraction scope. Blank cells remain distinct from absent records. Fingerprints identify file contents; they do not authenticate the source. Excel numerical cells are read through openpyxl before Decimal comparison.
 
