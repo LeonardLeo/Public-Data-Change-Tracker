@@ -42,6 +42,7 @@ def main():
                 page.locator('#decision-note').fill('Browser test: verify source revision')
                 page.locator('#decision-save').click()
                 expect(page.locator('#decision-message')).to_have_text('Decision saved')
+                if width<=850:page.locator('#close').click()
                 page.locator('#tbody button').first.click()
                 expect(page.locator('#decision-note')).to_have_value('Browser test: verify source revision')
                 expect(page.locator('#decision-state')).to_have_value('investigate')
