@@ -33,7 +33,7 @@ class Engine(unittest.TestCase):
         with self.assertRaises(Exception):self.add('2025-01-01',[('XAA','I',2020,1),('XAA','I',2020,2)])
         self.assertEqual(self.db.execute('select count(*) from releases').fetchone()[0],0)
     def test_empty_rollback(self):
-        with self.assertRaises(ValueError):self.add('2025-01-01',[])
+        with self.assertRaises(ValueError): self.add('2025-01-01',[])
         self.assertEqual(self.db.execute('select count(*) from releases').fetchone()[0],0)
     def test_nonfinite(self):
         for x in ('NaN','Infinity','abc','1e999'):
