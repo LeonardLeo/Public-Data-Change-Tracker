@@ -57,6 +57,14 @@ jobs:
           assert len({(x['economy'],x['indicator'],x['year']) for x in r['review_queue']})==len(r['review_queue'])
           print('Metadata and ranking reconciliation passed.')
           PY
+      - name: Controlled fault benchmark
+        run: python -m tracker.benchmark 2025-01-28 2025-12-19
+      - name: Install browser testing tools
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Exercise real-data review workspace
+        run: PYTHONPATH=. python tests/workspace_browser.py
       - uses: actions/upload-artifact@v4
         with:
           name: wdi-review-evidence
@@ -64,4 +72,6 @@ jobs:
             artifacts/source-check.json
             artifacts/metadata.json
             artifacts/ranking.json
+            artifacts/benchmark.json
+            artifacts/screenshots/
             comparison.html
