@@ -5,6 +5,8 @@ on:
     paths:
       - tracker/archive_catalog.py
       - tracker/temporal.py
+      - tracker/contextual.py
+      - tests/test_contextual.py
       - tests/test_temporal.py
       - tests/temporal_browser.py
       - tracker/workspace.py
@@ -71,6 +73,20 @@ jobs:
           assert all(0<=v<=1 for s in r['macro_average'].values() for m in s.values() for v in m.values())
           print('Chronological benchmark checks passed.')
           PY
+      - name: Historical context ablation
+        run: python -m tracker.contextual
+      - name: Validate context experiment
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path('artifacts/contextual.json').read_text())
+          assert len(r['training_pairs'])==4
+          assert all(p[1]<=r['test_pair'][0] for p in r['training_pairs'])
+          assert r['protocol']=='exploratory ablation on reused chronological holdout'
+          assert all(0<=v<=1 for s in r['macro_average'].values() for m in s.values() for v in m.values())
+          print('Historical context checks passed.')
+          PY
       - name: Install browser testing tools
         run: |
           python -m pip install playwright==1.65.3
@@ -84,4 +100,5 @@ jobs:
           path: |
             artifacts/historical-*.json
             artifacts/temporal.json
+            artifacts/contextual.json
             artifacts/screenshots/
