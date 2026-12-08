@@ -4,6 +4,8 @@ on:
     branches: [development/wdi-archive-ingestion]
     paths:
       - tracker/archive_catalog.py
+      - tracker/temporal.py
+      - tests/test_temporal.py
       - .github/workflows/wdi-history.yml
   workflow_dispatch:
 permissions:
@@ -48,8 +50,27 @@ jobs:
               Path('artifacts/historical-comparisons.json').write_text(json.dumps(counts,indent=2))
               Path('artifacts/historical-series-example.json').write_text(json.dumps(example,indent=2))
           PY
+      - name: Install pinned BuildML source
+        run: python -m pip install -r requirements-ml.txt
+      - name: Run chronological holdout benchmark
+        run: python -m tracker.temporal
+      - name: Validate chronological protocol
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path('artifacts/temporal.json').read_text())
+          assert len(r['training_pairs'])==4
+          assert all(p['after']<=r['test_pair']['before'] for p in r['training_pairs'])
+          assert r['test_pair']['after']=='2026-04-09'
+          assert len(r['per_indicator'])>0
+          assert all(0<=v<=1 for s in r['macro_average'].values() for m in s.values() for v in m.values())
+          print('Chronological benchmark checks passed.')
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: historical-ingestion-evidence
-          path: artifacts/historical-*.json
+          path: |
+            artifacts/historical-*.json
+            artifacts/temporal.json
