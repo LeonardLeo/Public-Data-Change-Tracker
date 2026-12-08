@@ -30,7 +30,7 @@ For the extracted workbooks already present locally, use `data/WDI_excel_2025_01
 
 Imports are transactional and idempotent. A previously imported release cannot be overwritten with different source bytes or a different extraction scope. Blank cells remain distinct from absent records. Fingerprints identify file contents; they do not authenticate the source. Excel numerical cells are read through openpyxl before Decimal comparison.
 
-The archive importer has been tested on generated workbooks, but not yet on the official archive files. Metadata worksheet names and series labels are retained; definitions and footnotes are not yet parsed. Regional aggregates remain alongside individual economies. Do not sum them together or interpret a numerical difference as proof of an error.
+The archive importer has passed [GitHub Actions validation](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/47966396450) against both uploaded WDI workbooks. It imported 170,240 and 172,900 observations, respectively. The comparison detected 59,664 numerical revisions, 7,121 previously missing values filled, 132 values withdrawn and 2,660 additional observation keys, corresponding to the new 2024 column. These counts include small numerical differences and blank observation keys. Regional aggregates remain alongside individual economies. Do not sum them together or interpret a numerical difference as proof of an error.
 
 ## Normalized CSVs
 
@@ -44,6 +44,23 @@ CSV columns: economy, indicator, year, value. Empty values and two dots represen
 
 ## Current scope
 
-BuildML integration and historical anomaly-model evaluation remain outstanding. Deterministic comparisons are the source of truth. The current report embeds its changes in HTML; full-volume comparisons will need a paginated query service.
+Deterministic comparisons are the source of truth. The current report embeds its changes in HTML; full-volume comparisons will need a paginated query service.
+
+## Review metadata and unusual revisions
+
+After importing the two workbooks, run:
+
+```bash
+python -m tracker.metadata 2025-01-28 2025-12-19 data/WDI_excel_2025_01_28/WDIEXCEL.xlsx data/WDI_excel_2025_12_19/WDIEXCEL.xlsx
+python -m tracker.verify 2025-01-28 2025-12-19 data/WDI_excel_2025_01_28/WDIEXCEL.xlsx data/WDI_excel_2025_12_19/WDIEXCEL.xlsx
+python -m pip install -r requirements-ml.txt
+python -m tracker.intelligence 2025-01-28 2025-12-19
+```
+
+The metadata audit compares the Series and Country worksheets, preserves source row numbers and refuses mismatched workbook hashes. It does not infer causes or compare footnotes yet.
+
+BuildML is pinned to a source commit. An Isolation Forest is fitted separately for each eligible indicator using disjoint economy-code groups. The held-out review queue contains up to 50 observations per indicator, with model scores and a symmetric-change magnitude baseline. Overlap between the rankings is descriptive, not proof that either finds errors. There are only two source releases, so this is a cross-sectional experiment rather than a historical predictive benchmark. Regional aggregates may overlap constituent economies. Scores must not be compared across different indicators.
+
+The three audit outputs are written under `artifacts/`. The validation workflow uploads them with the comparison report when all checks succeed.
 
 Browser smoke tests require Playwright and Chromium. Run `python tests/browser_check.py` after generating the demo, or set CHROMIUM_PATH to use an existing Chromium installation.
