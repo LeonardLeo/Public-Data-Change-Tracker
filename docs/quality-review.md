@@ -16,6 +16,12 @@ The [reference validation](https://github.com/LeonardLeo/Public-Data-Change-Trac
 
 The reconciliation procedure independently joins the original imported observations and reconstructs the heatmap denominators and interval relationships. Run `PYTHONPATH=. python tests/reconcile_analysis.py` after generating the analytical artifacts. The original workflow includes the machine-readable reconciliation report.
 
+## Independent BuildML reconciliation
+
+The exported reference comparison was used to independently reconstruct 14,406 profile values across 2,058 economy-indicator profiles, and verify all 500 ranked observations. Training and held-out economy codes were disjoint. Using training-only standardization, a direct scikit-learn KMeans reproduction achieved an adjusted Rand index of 1.0 against BuildML's 525 held-out assignments. Silhouette, Calinski–Harabasz and Davies–Bouldin scores were independently reproduced.
+
+The reproducible check is `PYTHONPATH=. python tests/reconcile_buildml.py` after generating the comparison, ranking and pattern artifacts. It verifies numerical consistency of the analytical workflow, not independent error labels or causal categories.
+
 ## Browser checks and performance
 
 The reference validation exercised desktop, tablet and mobile layouts, source-row inspection, keyboard navigation, revision-magnitude ordering, history exports and journal persistence. The minimum active heatmap text contrast was 5.65:1. Browser tests are not equivalent to full accessibility conformance or human usability studies.

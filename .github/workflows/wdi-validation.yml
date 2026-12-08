@@ -1,7 +1,7 @@
 name: WDI validation
 on:
   push:
-    branches: [development/wdi-archive-ingestion]
+    branches: [main, development/wdi-archive-ingestion]
   pull_request:
     branches: [main]
 permissions:
@@ -67,6 +67,11 @@ jobs:
         run: python -m tracker.benchmark 2025-01-28 2025-12-19
       - name: Fit and evaluate BuildML revision clusters
         run: python -m tracker.patterns 2025-01-28 2025-12-19
+      - name: Independently reproduce BuildML cluster evaluation
+        env:
+          OMP_NUM_THREADS: '1'
+          OPENBLAS_NUM_THREADS: '1'
+        run: PYTHONPATH=. python tests/reconcile_buildml.py
       - name: Prepare blinded source-review sample
         run: python -m tracker.review_sample 2025-01-28 2025-12-19
       - name: Prepopulate blinded review source evidence
@@ -102,6 +107,7 @@ jobs:
             artifacts/http-performance.json
             artifacts/cache-performance.json
             artifacts/patterns.json
+            artifacts/buildml-reconciliation.json
             artifacts/review-sample.json
             artifacts/review-evidence.json
             artifacts/repository-audit.json

@@ -1,7 +1,7 @@
 name: Historical WDI ingestion
 on:
   push:
-    branches: [development/wdi-archive-ingestion]
+    branches: [main, development/wdi-archive-ingestion]
     paths:
       - tracker/archive_catalog.py
       - tracker/bootstrap.py
@@ -15,6 +15,14 @@ on:
       - tracker/journal.py
       - web/workspace.html
       - .github/workflows/wdi-history.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tracker/**'
+      - 'web/**'
+      - 'tests/**'
+      - 'requirements*.txt'
+      - '.github/workflows/wdi-history.yml'
   workflow_dispatch:
 permissions:
   contents: read

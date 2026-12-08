@@ -48,7 +48,7 @@ The workspace also supports filtered JSON exports, expandable release totals and
 
 BuildML is used for indicator-specific Isolation Forest rankings and standardised KMeans clustering of economy-indicator revision profiles. Its source is pinned in `requirements-ml.txt`.
 
-The clustering experiment fitted 1,533 profiles and assigned another 525 profiles held out by economy. Four descriptive groups emerged, with a held-out silhouette score of 0.401. These groups describe revision behaviour, not error classes.
+The clustering experiment fitted 1,533 profiles and assigned another 525 profiles held out by economy. Four descriptive groups emerged, with a held-out silhouette score of 0.401. Independently reconstructed features and a direct scikit-learn KMeans fit reproduced the held-out assignments (adjusted Rand index 1.0). These groups describe revision behaviour, not error classes.
 
 ![Revision behaviour profile register](docs/screenshots/desktop-patterns.png)
 
@@ -102,7 +102,7 @@ python -m tracker.cache_performance 2025-01-28 2025-12-19
 python -m tracker.http_performance 2025-01-28 2025-12-19
 ```
 
-The [real-data validation workflow](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48042450748) records source-cell reconciliation, metadata processing, BuildML experiments, performance measurements and desktop, tablet and mobile browser checks. The [historical validation workflow](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48042450775) reconstructs six releases and evaluates the earlier chronological holdout. The screenshots above show the application with archived WDI observations.
+The [real-data validation workflow](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48042450748) records source-cell reconciliation, metadata processing, BuildML experiments, performance measurements and desktop, tablet and mobile browser checks. The [historical validation workflow](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48042450775) reconstructs six releases and evaluates the earlier chronological holdout. The screenshots above show the application with archived WDI observations. See [reproducibility and verification](docs/quality-review.md) for the independent analytical checks.
 
 ## Scope and limitations
 
