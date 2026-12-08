@@ -1,19 +1,33 @@
-# Verification and acceptance
+# Reproducibility and verification
 
-## Review 1 — analytical correctness
+## Reference analysis
 
-The verified reference run (48040683913) passed 92 unit tests and three responsive browser configurations. An independent cross-artifact reconciliation of its exported numerical observations, metadata and uncertainty results checked all 27,886 interval records, 24,838 corresponding changed observation records, 3,048 unchanged numerical keys with altered bounds and 51,232 point-containment checks. All matched. A separate database-level reconciliation is now included in CI to reproduce denominator and interval checks directly from the imported snapshots.
+The [reference validation](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48042450748) reconstructs the January and December 2025 releases from fingerprint-checked source workbooks, verifies the database, compares metadata, and executes the ranking, clustering and interval analyses.
 
-The October–November 2026 negative control contained 175,560 unchanged observation keys. Its real-data browser exercise passed at 1440, 390 and 320 pixels (run 48040984498). It is not a positive anomaly-detection benchmark.
+| Verification | Result |
+|---|---:|
+| Unit tests | 93 passed |
+| Source-review sample checks | 268 matched |
+| Heatmap cells independently reconciled | 70 |
+| Comparable numeric observations | 102,557 |
+| Numeric revisions | 59,664 |
+| Published interval records reconciled | 27,886 |
+| Point-containment checks | 51,232 |
 
-The earlier synthetic perturbation tests show that simple magnitude rankings can outperform the Isolation Forest ranking. The numerical register therefore provides a transparent magnitude ordering without requiring the machine-learning dependencies. BuildML ranking remains an exploratory, indicator-specific alternative. No independent human interpretation or confirmed-error labels are claimed.
+The reconciliation procedure independently joins the original imported observations and reconstructs the heatmap denominators and interval relationships. Run `PYTHONPATH=. python tests/reconcile_analysis.py` after generating the analytical artifacts. The original workflow includes the machine-readable reconciliation report.
 
-## Review 2 — application and accessibility
+## Browser checks and performance
 
-The desktop, tablet and mobile uncertainty screenshots from run 48040683913 were visually inspected. The desktop overview measured 1440 × 1247 pixels, the mobile overview 390 × 1300 pixels. The mobile uncertainty inspector remains dense; visual and keyboard checks for the current commit are required. Full accessibility conformance is not established by these browser checks.
+The reference validation exercised desktop, tablet and mobile layouts, source-row inspection, keyboard navigation, revision-magnitude ordering, history exports and journal persistence. The minimum active heatmap text contrast was 5.65:1. Browser tests are not equivalent to full accessibility conformance or human usability studies.
 
-## Review 3 — repository and reproducibility
+A small concurrent loopback query test checked 168 responses at one, four and eight clients, without discrepancies. Cold index construction took about 3.55 seconds; same-process cached openings took about 0.12 seconds. The derived index occupied 121 MB. These are local measurements rather than production deployment results.
 
-The original reference workbooks can be acquired from the publisher and fingerprint-verified in a clean directory (run 48040345963). Full workbooks have been removed from the current development tree; historical Git objects are unaffected. Validate all workflows, current README image references and actual repository metadata before closure. A merge must not precede the acceptance decision.
+## Historical reconstruction and evaluation
 
-The three review areas remain open until final-head validation and any outstanding corrective work are complete.
+The [six-release workflow](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48042450775) verifies chronological reconstruction and the Nigeria life-expectancy research exercise. The [unchanged-release exercise](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48040984498) checks the October–November 2026 comparison, with 175,560 unchanged observation keys, at desktop, mobile and narrow-screen widths.
+
+Magnitude ranking and robust statistical baselines are retained because they performed well in the controlled perturbation experiments. BuildML rankings and clusters are descriptive research tools. See [the evaluation protocol](evaluation-protocol.md) for the exact experiments and their limitations.
+
+## Reproduce the source data
+
+The [clean acquisition workflow](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48040345963) downloads the original workbooks into an empty directory and reproduces the reference import and comparison. The current source tree does not bundle these raw workbooks. Their previously committed versions remain in earlier Git history. See [data sources](data-sources.md) for attribution and terms.

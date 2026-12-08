@@ -38,9 +38,11 @@ Country, Series, Footnote, Country-series and Series-time worksheets are compare
 
 The uncertainty-bound register compares publisher-reported intervals extracted from changed observation footnotes. In the reference pair it found 27,886 relevant observation keys, including 811 disjoint intervals and 4,514 added bounds. It shows additions, removals, overlapping and disjoint bounds alongside the corresponding point estimates and original worksheet references. Interval overlap is descriptive, not a statistical significance test.
 
-The validated analysis is available in the [uncertainty validation run](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48040683913).
+![Published uncertainty bounds with source-linked point estimates](docs/screenshots/desktop-uncertainty.png)
 
-The workspace also supports filtered JSON exports and a focused chart navigation on smaller screens. Archived region classifications are used for filtering; missing classifications are not assumed to be aggregates.
+The [analytical reconciliation](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48042450748) independently checked 70 heatmap cells, 102,557 comparable numeric observations and all 27,886 interval records.
+
+The workspace also supports filtered JSON exports, expandable release totals and focused chart navigation on smaller screens. Archived region classifications are used for filtering; missing classifications are not assumed to be aggregates.
 
 ## Revision analysis with BuildML
 
@@ -92,7 +94,7 @@ The importer also accepts a single-workbook ZIP or an extracted XLSX. Alternativ
 
 The source database stores immutable release records, normalized observations, workbook fingerprints and source-row references. The review service uses bounded, parameterized SQLite queries. Decisions are stored separately from the source observations.
 
-The optional derived cache reduces repeat index-opening time. In the verified run, initial cache construction took 3.52 seconds and subsequent same-process openings took about 0.09 seconds. The cache occupied 95 MB. This is a local benchmark, not a production-scale deployment measurement. Close source writers before enabling the cache. Deleting the derived cache does not delete releases or the decision journal.
+The optional derived cache reduces repeat index-opening time. In the verified run, initial cache construction took 3.55 seconds and subsequent same-process openings took about 0.12 seconds. The cache occupied about 121 MB. This is a local benchmark, not a production-scale deployment measurement. Close source writers before enabling the cache. Deleting the derived cache does not delete releases or the decision journal.
 
 ```bash
 python -m unittest discover -s tests -v
@@ -100,7 +102,7 @@ python -m tracker.cache_performance 2025-01-28 2025-12-19
 python -m tracker.http_performance 2025-01-28 2025-12-19
 ```
 
-The [real-data validation workflow](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48031226968) records source-cell reconciliation, metadata processing, BuildML experiments, performance measurements and desktop, tablet and mobile browser checks. The [historical validation workflow](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48031226941) reconstructs six releases and evaluates the earlier chronological holdout. The screenshots above show the application with archived WDI observations.
+The [real-data validation workflow](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48042450748) records source-cell reconciliation, metadata processing, BuildML experiments, performance measurements and desktop, tablet and mobile browser checks. The [historical validation workflow](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48042450775) reconstructs six releases and evaluates the earlier chronological holdout. The screenshots above show the application with archived WDI observations.
 
 ## Scope and limitations
 

@@ -40,6 +40,16 @@ def main():
                     expect(page.locator('#magnitude-bars')).to_be_hidden()
                     page.locator('.overview-tabs [data-focus=prevalence]').click()
                     expect(page.locator('#heatmap')).to_be_visible()
+                if width<=600:
+                    expect(page.locator('#totals')).to_be_hidden()
+                    expect(page.locator('#totals-toggle')).to_have_attribute('aria-expanded','false')
+                    page.locator('#totals-toggle').focus();page.keyboard.press('Enter')
+                    expect(page.locator('#totals')).to_be_visible()
+                    expect(page.locator('#totals-toggle')).to_have_attribute('aria-expanded','true')
+                    expect(page.locator('#totals')).to_contain_text('172,900')
+                    page.locator('#totals-toggle').click()
+                    expect(page.locator('#totals')).to_be_hidden()
+                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                 page.screenshot(path=out/f'{label}-overview.png',full_page=True)
                 cell=page.locator('#heatmap button:not([disabled])').first
                 n=int(cell.get_attribute('title').split(' / ')[0].replace(',',''))

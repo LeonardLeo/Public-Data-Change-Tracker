@@ -30,6 +30,12 @@ def exercise(source,before,after,artifacts,output,expected_keys=None):
                     page.on('pageerror',lambda e:errors.append(str(e)))
                     page.goto(f'http://127.0.0.1:{server.server_port}')
                     expect(page.locator('#no-changes')).to_be_visible()
+                    if width<=600:
+                        expect(page.locator('#totals')).to_be_hidden()
+                        page.locator('#totals-toggle').click()
+                        expect(page.locator('#totals')).to_contain_text(format(store.summary['counts']['unchanged'],','))
+                        page.locator('#totals-toggle').click()
+                        expect(page.locator('#totals')).to_be_hidden()
                     expect(page.locator('[data-view=ranking]')).to_be_hidden()
                     expect(page.locator('#heatmap tbody tr')).to_have_count(len(store.summary['overview']['indicators']))
                     assert page.locator('#heatmap button:not([disabled])').count()==0
