@@ -1,0 +1,149 @@
+name: WDI validation
+on:
+  push:
+    branches: [main, development/wdi-archive-ingestion]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - name: Audit tracked repository presentation
+        run: python tests/repository_audit.py
+      - name: Acquire fingerprint-verified reference workbooks
+        run: python -m tracker.bootstrap
+      - name: Validate reference WDI workbooks
+        run: |
+          python -m tracker.wdi data/WDI_excel_2025_01_28/WDIEXCEL.xlsx 2025-01-28 https://databank.worldbank.org/data/download/Archive/WDI_excel_2025_01_28.zip
+          python -m tracker.wdi data/WDI_excel_2025_12_19/WDIEXCEL.xlsx 2025-12-19 https://databank.worldbank.org/data/download/Archive/WDI_excel_2025_12_19.zip
+          python -m tracker report 2025-01-28 2025-12-19 comparison.html
+      - name: Verify snapshot integrity
+        run: |
+          python - <<'PY'
+          from tracker.core import connect, compare
+          with connect('releases.sqlite') as db:
+              assert db.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
+              result = compare(db, '2025-01-28', '2025-12-19')
+              assert len(result['manifests']) == 2
+              assert all(m['observations'] > 0 for m in result['manifests'])
+              assert sum(result['counts'].values()) > 0
+              assert len(result['changes']) == sum(v for k,v in result['counts'].items() if k != 'unchanged')
+              print('Snapshot integrity and comparison reconciliation passed.')
+          PY
+      - name: Independently verify source cells
+        run: python -m tracker.verify 2025-01-28 2025-12-19 data/WDI_excel_2025_01_28/WDIEXCEL.xlsx data/WDI_excel_2025_12_19/WDIEXCEL.xlsx
+      - name: Compare archived metadata
+        run: python -m tracker.metadata 2025-01-28 2025-12-19 data/WDI_excel_2025_01_28/WDIEXCEL.xlsx data/WDI_excel_2025_12_19/WDIEXCEL.xlsx
+      - name: Compare published uncertainty bounds
+        run: python -m tracker.uncertainty
+      - name: Install pinned BuildML source
+        run: python -m pip install -r requirements-ml.txt
+      - name: Rank held-out revisions
+        run: python -m tracker.intelligence 2025-01-28 2025-12-19
+      - name: Verify review queue and publish reproducible evidence
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          m=json.loads(Path('artifacts/metadata.json').read_text())
+          r=json.loads(Path('artifacts/ranking.json').read_text())
+          assert m['series']['comparable'], m['series']
+          assert m['series']['earlier_records']==m['series']['later_records']==10
+          assert r['per_indicator']
+          assert len(r['review_queue'])==sum(x['top_k'] for x in r['per_indicator'])
+          assert len({(x['economy'],x['indicator'],x['year']) for x in r['review_queue']})==len(r['review_queue'])
+          print('Metadata and ranking reconciliation passed.')
+          PY
+      - name: Controlled fault benchmark
+        run: python -m tracker.benchmark 2025-01-28 2025-12-19
+      - name: Fit and evaluate BuildML revision clusters
+        run: python -m tracker.patterns 2025-01-28 2025-12-19
+      - name: Independently reproduce BuildML cluster evaluation
+        env:
+          OMP_NUM_THREADS: '1'
+          OPENBLAS_NUM_THREADS: '1'
+        run: PYTHONPATH=. python tests/reconcile_buildml.py
+      - name: Prepare blinded source-review sample
+        run: python -m tracker.review_sample 2025-01-28 2025-12-19
+      - name: Prepopulate blinded review source evidence
+        run: python -m tracker.review_evidence data/WDI_excel_2025_01_28/WDIEXCEL.xlsx data/WDI_excel_2025_12_19/WDIEXCEL.xlsx
+      - name: Independently reconcile analytical outputs
+        run: PYTHONPATH=. python tests/reconcile_analysis.py
+      - name: Measure bounded workspace queries
+        run: python -m tracker.performance 2025-01-28 2025-12-19
+      - name: Measure concurrent local HTTP queries
+        run: python -m tracker.http_performance 2025-01-28 2025-12-19
+      - name: Validate reusable review cache
+        run: python -m tracker.cache_performance 2025-01-28 2025-12-19
+      - name: Install browser testing tools
+        run: |
+          python -m pip install playwright==1.65.3
+          python -m playwright install --with-deps chromium
+      - name: Exercise real-data review workspace
+        run: PYTHONPATH=. python tests/workspace_browser.py
+      - name: Exercise unchanged-release negative control
+        run: PYTHONPATH=. python tests/no_change_browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wdi-review-evidence
+          path: |
+            artifacts/source-check.json
+            artifacts/metadata.json
+            artifacts/uncertainty.json
+            artifacts/analysis-reconciliation.json
+            artifacts/ranking.json
+            artifacts/benchmark.json
+            artifacts/performance.json
+            artifacts/http-performance.json
+            artifacts/cache-performance.json
+            artifacts/patterns.json
+            artifacts/buildml-reconciliation.json
+            artifacts/review-sample.json
+            artifacts/review-evidence.json
+            artifacts/repository-audit.json
+            artifacts/screenshots/
+            artifacts/negative-control/
+            comparison.html
+
+  refresh-screenshots:
+    needs: validate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/development/wdi-archive-ingestion'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: wdi-review-evidence
+          path: /tmp/wdi-verified
+      - name: Publish screenshots from successful browser validation
+        run: |
+          git fetch origin development/wdi-archive-ingestion
+          if [ "$(git rev-parse FETCH_HEAD)" != "$(git rev-parse HEAD)" ]; then
+            echo "Branch advanced; skipping stale screenshot publication."
+            exit 0
+          fi
+          mkdir -p docs/screenshots
+          for name in desktop-overview desktop-history desktop-annotations desktop-patterns desktop-uncertainty mobile-overview; do
+            cp "/tmp/wdi-verified/artifacts/screenshots/$name.png" "docs/screenshots/$name.png"
+          done
+          printf 'Screenshots from verified browser run %s, source commit %s.\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > docs/screenshots/README.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/screenshots
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh validated application screenshots"
+            git push origin HEAD:refs/heads/development/wdi-archive-ingestion
+          fi

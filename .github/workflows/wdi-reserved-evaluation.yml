@@ -1,0 +1,51 @@
+name: Locked late-2026 eligibility audit
+on:
+  push:
+    branches: [development/wdi-archive-ingestion]
+    paths: [.github/workflows/wdi-reserved-evaluation.yml]
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify frozen analytical implementation
+        run: |
+          git diff --exit-code 12288c97b66d9a3e2adad16248a082402539a1da HEAD -- tracker/temporal.py tracker/intelligence.py tracker/benchmark.py tracker/core.py tracker/history.py tracker/wdi.py tracker/archive_catalog.py requirements.txt requirements-ml.txt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p test_reserved.py -v
+      - name: Acquire fingerprint-verified reference workbooks
+        run: python -m tracker.bootstrap
+      - name: Import the two existing snapshots
+        run: |
+          python -m tracker.wdi data/WDI_excel_2025_01_28/WDIEXCEL.xlsx 2025-01-28 https://databank.worldbank.org/data/download/Archive/WDI_excel_2025_01_28.zip
+          python -m tracker.wdi data/WDI_excel_2025_12_19/WDIEXCEL.xlsx 2025-12-19 https://databank.worldbank.org/data/download/Archive/WDI_excel_2025_12_19.zip
+      - name: Reconstruct pinned development releases
+        run: python -m tracker.archive_catalog
+      - name: Install pinned BuildML
+        run: python -m pip install -r requirements-ml.txt
+      - name: Record environment
+        run: |
+          mkdir -p artifacts/reserved
+          python -m pip freeze > artifacts/reserved/environment.txt
+          git rev-parse HEAD > artifacts/reserved/evaluation-commit.txt
+      - name: Reproduce locked acquisition and audit eligibility without model fitting
+        run: python -m tracker.reserved --eligibility-only
+      - name: Install browser testing tools
+        run: |
+          python -m pip install playwright==1.65.3
+          python -m playwright install --with-deps chromium
+      - name: Exercise real unchanged-release workspace
+        run: PYTHONPATH=. python tests/no_change_browser.py --real
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: locked-late-2026-eligibility
+          path: artifacts/reserved/

@@ -1,0 +1,119 @@
+name: Historical WDI ingestion
+on:
+  push:
+    branches: [main, development/wdi-archive-ingestion]
+    paths:
+      - tracker/archive_catalog.py
+      - tracker/bootstrap.py
+      - tracker/temporal.py
+      - tracker/contextual.py
+      - tests/test_contextual.py
+      - tests/test_temporal.py
+      - tests/temporal_browser.py
+      - tests/analyst_journey.py
+      - tracker/workspace.py
+      - tracker/journal.py
+      - web/workspace.html
+      - .github/workflows/wdi-history.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tracker/**'
+      - 'web/**'
+      - 'tests/**'
+      - 'requirements*.txt'
+      - '.github/workflows/wdi-history.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt
+      - name: Acquire fingerprint-verified reference workbooks
+        run: python -m tracker.bootstrap
+      - name: Import existing snapshots
+        run: |
+          python -m tracker.wdi data/WDI_excel_2025_01_28/WDIEXCEL.xlsx 2025-01-28 https://databank.worldbank.org/data/download/Archive/WDI_excel_2025_01_28.zip
+          python -m tracker.wdi data/WDI_excel_2025_12_19/WDIEXCEL.xlsx 2025-12-19 https://databank.worldbank.org/data/download/Archive/WDI_excel_2025_12_19.zip
+      - name: Acquire additional historical releases
+        run: python -m tracker.archive_catalog
+      - name: Reconcile chronological comparisons
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from contextlib import closing
+          from tracker.history import readonly,catalog,history
+          from tracker.core import compare
+          with closing(readonly('releases.sqlite')) as db:
+              releases=catalog(db,'2025-12-19')
+              assert len(releases)==6, releases
+              assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+              counts=[]
+              for a,b in zip(releases,releases[1:]):
+                  result=compare(db,a['id'],b['id'])
+                  assert len(result['changes'])==sum(n for k,n in result['counts'].items() if k!='unchanged')
+                  counts.append({'earlier':a['id'],'later':b['id'],'counts':result['counts']})
+              example=history(db,releases,'NGA','SP.DYN.LE00.IN','2026-04-09',1960,2025)
+              assert len(example['releases'])==6
+              assert example['selected']=='2026-04-09'
+              print(json.dumps(counts,indent=2))
+              Path('artifacts/historical-comparisons.json').write_text(json.dumps(counts,indent=2))
+              Path('artifacts/historical-series-example.json').write_text(json.dumps(example,indent=2))
+          PY
+      - name: Install pinned BuildML source
+        run: python -m pip install -r requirements-ml.txt
+      - name: Run chronological holdout benchmark
+        run: python -m tracker.temporal
+      - name: Validate chronological protocol
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path('artifacts/temporal.json').read_text())
+          assert len(r['training_pairs'])==4
+          assert all(p['after']<=r['test_pair']['before'] for p in r['training_pairs'])
+          assert r['test_pair']['after']=='2026-04-09'
+          assert len(r['per_indicator'])>0
+          assert all(0<=v<=1 for s in r['macro_average'].values() for m in s.values() for v in m.values())
+          print('Chronological benchmark checks passed.')
+          PY
+      - name: Historical context ablation
+        run: python -m tracker.contextual
+      - name: Validate context experiment
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path('artifacts/contextual.json').read_text())
+          assert len(r['training_pairs'])==4
+          assert all(p[1]<=r['test_pair'][0] for p in r['training_pairs'])
+          assert r['protocol']=='exploratory ablation on reused chronological holdout'
+          assert all(0<=v<=1 for s in r['macro_average'].values() for m in s.values() for v in m.values())
+          print('Historical context checks passed.')
+          PY
+      - name: Install browser testing tools
+        run: |
+          python -m pip install playwright==1.65.3
+          python -m playwright install --with-deps chromium
+      - name: Validate six-release workspace
+        run: PYTHONPATH=. python tests/temporal_browser.py
+      - name: Execute realistic analyst case-study tasks
+        run: PYTHONPATH=. python tests/analyst_journey.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: historical-ingestion-evidence
+          path: |
+            artifacts/historical-*.json
+            artifacts/temporal.json
+            artifacts/contextual.json
+            artifacts/analyst-journey.json
+            artifacts/screenshots/

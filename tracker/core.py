@@ -64,6 +64,18 @@ def compare(db, before, after):
     releases=[db.execute('SELECT * FROM releases WHERE id=?',(x,)).fetchone() for x in (before,after)]
     if not all(releases): raise ValueError('Unknown release')
     if releases[0]['kind']!=releases[1]['kind']: raise ValueError('Cannot mix fixture and official data')
+    # Refuse comparisons across different WDI extraction scopes or generic CSVs.
+    lineage = {}
+    manifest_data = []
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='wdi_manifest'").fetchone():
+        manifests=[db.execute('SELECT manifest FROM wdi_manifest WHERE release_id=?',(x,)).fetchone() for x in (before,after)]
+        if any(manifests):
+            if not all(manifests): raise ValueError('Cannot compare WDI archive to generic snapshot')
+            a,b=[json.loads(m[0]) for m in manifests]
+            if a['scope']!=b['scope']: raise ValueError('Cannot compare different WDI extraction scopes')
+            manifest_data=[a,b]
+            for series in db.execute('SELECT * FROM wdi_series WHERE release_id IN (?,?)',(before,after)):
+                lineage[(series['release_id'],series['economy'],series['indicator'])]=dict(series)
     query='''WITH a AS (SELECT * FROM observations WHERE release_id=?),
     b AS (SELECT * FROM observations WHERE release_id=?),
     keys AS (SELECT economy,indicator,year FROM a UNION SELECT economy,indicator,year FROM b)
@@ -87,8 +99,12 @@ def compare(db, before, after):
                     ctx.prec=30
                     relative=str(d/abs(Decimal(old))*100)
         counts[status]+=1
-        if status!='unchanged': rows.append(dict(economy=r['economy'],indicator=r['indicator'],year=r['year'],old=old,new=new,status=status,delta=delta,relative=relative))
-    return {'releases':[dict(r) for r in releases],'counts':dict(counts),'changes':rows}
+        if status!='unchanged':
+            item=dict(economy=r['economy'],indicator=r['indicator'],year=r['year'],old=old,new=new,status=status,delta=delta,relative=relative)
+            if manifest_data:
+                item['lineage']=[lineage.get((d,r['economy'],r['indicator'])) for d in (before,after)]
+            rows.append(item)
+    return {'releases':[dict(r) for r in releases],'counts':dict(counts),'changes':rows,'manifests':manifest_data}
 
 def report(db,before,after,out):
     result=compare(db,before,after)
