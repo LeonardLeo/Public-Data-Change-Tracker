@@ -66,7 +66,7 @@ class Store:
         self.summary['economy_classification']={}
         self.summary['metadata_available']=False
         self.summary['ranking_available']=False
-        for name in ('metadata','ranking','benchmark','patterns','source-check'):
+        for name in ('metadata','ranking','benchmark','patterns','uncertainty','source-check'):
             path=Path(artifacts)/(name+'.json')
             if not path.is_file(): continue
             doc=json.loads(path.read_text())
@@ -101,6 +101,10 @@ class Store:
                     lineage=revisions[(r['economy'],r['indicator'],r['year'])].get('lineage',[])) for r in rows])
                 self.summary['ranking_available']=True
                 self.summary['models']=doc['per_indicator']
+            elif name=='uncertainty':
+                if doc.get('snapshot_sha256')==[r['sha256'] for r in data['releases']] and doc.get('workbook_sha256')==[m['workbook_sha256'] for m in data['manifests']]:
+                    self.summary['uncertainty']={k:v for k,v in doc.items() if k!='rows'}
+                    self.add('uncertainty',doc['rows'])
             elif name=='patterns':
                 if doc.get('snapshot_sha256')==[r['sha256'] for r in data['releases']]:
                     self.summary['patterns']={k:doc[k] for k in ('clusters','eda','holdout_metrics','holdout_seed_stability_ari','train_profiles','test_profiles','limitations')}
@@ -149,7 +153,7 @@ class Store:
         self.summary['views'][view]=len(records)
 
     def query(self,view,params):
-        if view not in ('revisions','metadata','ranking','patterns','annotations'): raise ValueError('Unknown view')
+        if view not in ('revisions','metadata','ranking','patterns','annotations','uncertainty'): raise ValueError('Unknown view')
         get=lambda k,default='':params.get(k,[default])[0]
         offset=int(get('offset','0')); limit=int(get('limit','25'))
         if not 0<=offset<=1_000_000_000 or not 1<=limit<=100: raise ValueError('Invalid page')

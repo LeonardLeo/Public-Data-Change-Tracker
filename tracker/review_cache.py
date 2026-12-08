@@ -7,7 +7,7 @@ from pathlib import Path
 from contextlib import closing
 from .wdi import digest
 
-ARTIFACTS=('metadata.json','ranking.json','benchmark.json','patterns.json','temporal.json')
+ARTIFACTS=('metadata.json','ranking.json','benchmark.json','patterns.json','temporal.json','uncertainty.json')
 VERSION='review-index-v1'
 
 def identity(source,before,after,artifacts):

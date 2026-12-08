@@ -36,6 +36,8 @@ Country, Series, Footnote, Country-series and Series-time worksheets are compare
 
 ![Archived source notes and evidence register](docs/screenshots/desktop-annotations.png)
 
+The uncertainty-bound register compares publisher-reported intervals extracted from changed observation footnotes. It shows additions, removals, overlapping and disjoint bounds alongside the corresponding point estimates and original worksheet references. Interval overlap is descriptive, not a statistical significance test.
+
 The workspace also supports filtered JSON exports and a focused chart navigation on smaller screens. Archived region classifications are used for filtering; missing classifications are not assumed to be aggregates.
 
 ## Revision analysis with BuildML
@@ -48,17 +50,19 @@ The clustering experiment fitted 1,533 profiles and assigned another 525 profile
 
 The controlled fault experiments compare BuildML and direct scikit-learn Isolation Forest against simple statistical rankings. BuildML reproduced the scikit-learn results, but the magnitude baseline performed better on several magnitude-related scenarios. Direction-reversal detection remained weak. Adding historical direction and neighbouring-year features did not improve the detector.
 
-The [evaluation protocol](docs/evaluation-protocol.md) describes the chronological experiments. The locked October–November 2026 comparison was ineligible under the predefined minimum sample rule, so it has no reported model scores. The experiments use controlled perturbations; source-based interpretation is a separate review task.
+The [evaluation protocol](docs/evaluation-protocol.md) describes the chronological experiments. The locked October–November 2026 comparison contained 175,560 unchanged observation keys and zero numerical revisions. No indicator met the predefined minimum sample rule, so this pair has no model-performance scores. The experiments use controlled perturbations; source-based interpretation is a separate review task.
 
 ## Run locally
 
-Python 3.10 or later. Clone the repository and run from its root directory. The original two extracted WDI workbooks are included in the data directory.
+Python 3.10 or later. Clone the repository and run from its root directory. The reference workbooks are acquired and fingerprint-checked with `python -m tracker.bootstrap` (existing matching workbooks are reused).
 
 ```bash
 python -m pip install -r requirements.txt
+python -m tracker.bootstrap
 python -m tracker.wdi data/WDI_excel_2025_01_28/WDIEXCEL.xlsx 2025-01-28 https://databank.worldbank.org/data/download/Archive/WDI_excel_2025_01_28.zip
 python -m tracker.wdi data/WDI_excel_2025_12_19/WDIEXCEL.xlsx 2025-12-19 https://databank.worldbank.org/data/download/Archive/WDI_excel_2025_12_19.zip
 python -m tracker.metadata 2025-01-28 2025-12-19 data/WDI_excel_2025_01_28/WDIEXCEL.xlsx data/WDI_excel_2025_12_19/WDIEXCEL.xlsx
+python -m tracker.uncertainty
 python -m tracker.workspace 2025-01-28 2025-12-19 --cache-directory .review-cache
 ```
 

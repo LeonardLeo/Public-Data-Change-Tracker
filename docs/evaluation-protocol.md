@@ -39,3 +39,5 @@ The [locked run](https://github.com/LeonardLeo/Public-Data-Change-Tracker/action
 The independent human-review sample is distinct from automated source-cell reconciliation. Automated findings can prefill factual source evidence but cannot be passed off as independent analyst interpretations.
 
 The command `python -m tracker.review_evidence EARLIER_XLSX LATER_XLSX` independently scans source worksheet keys and attaches exact observation cells, archived notes and fingerprint checks to the blinded packet. Both reviewer forms remain untouched. Automated evidence is not a human interpretation or a model error label.
+
+The [eligibility audit](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48037552427) reproduced the pinned acquisitions and found all 175,560 observation keys unchanged, including zero numeric revisions for each of the ten indicators. This confirms ineligibility; no model was fitted. The pair is useful as an unchanged-release functional test, not a positive fault-detection benchmark.

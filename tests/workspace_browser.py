@@ -70,6 +70,13 @@ def main():
                     total=store.summary['views']['annotations']
                     expect(page.locator('#page')).to_contain_text('of '+format(total,',') if total else '0 records')
                     page.screenshot(path=out/f'{label}-annotations.png',full_page=True)
+                page.locator('[data-view=uncertainty]').click()
+                expect(page.locator('#heading')).to_have_text('Published uncertainty bounds')
+                expect(page.locator('#page')).to_contain_text('of '+format(store.summary['views']['uncertainty'],','))
+                page.locator('#tbody button').first.click()
+                expect(page.locator('#record svg')).to_have_count(1)
+                page.screenshot(path=out/f'{label}-uncertainty.png',full_page=True)
+                if width<=850:page.locator('#close').click()
                 page.locator('[data-view=ranking]').click()
                 expect(page.locator('#page')).to_contain_text('of 500')
                 page.locator('#tbody button').first.click();expect(page.locator('#record')).to_contain_text('score')
