@@ -22,3 +22,37 @@ class WorkspaceTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.store.query('revisions',{'limit':['101']})
     def test_injection(self):
         self.assertEqual(self.store.query('revisions',{'q':["' OR 1=1"]})['total'],0)
+
+    def test_decision_persists(self):
+        key=self.store.query('revisions',{})['rows'][0]['decision_key']
+        saved=self.store.save_decision(key,'investigate','Check source',0)
+        self.assertEqual(saved['current']['state'],'investigate')
+        self.assertEqual(self.store.decision(key),saved)
+        reopened=Store(self.store.source,'2025-01-01','2025-02-01',self.temp.name)
+        try:self.assertEqual(reopened.decision(key),saved)
+        finally:reopened.db.close()
+    def test_unknown_decision(self):
+        with self.assertRaises(ValueError):self.store.save_decision('missing','no action','',0)
+    def test_http_origin_and_token(self):
+        from http.server import ThreadingHTTPServer
+        from threading import Thread
+        from urllib.request import Request,urlopen
+        from urllib.error import HTTPError
+        from tracker.workspace import handler_for
+        import json
+        server=ThreadingHTTPServer(('127.0.0.1',0),handler_for(self.store))
+        t=Thread(target=server.serve_forever,daemon=True);t.start()
+        origin=f'http://127.0.0.1:{server.server_port}'
+        key=self.store.query('revisions',{})['rows'][0]['decision_key']
+        data=json.dumps({'key':key,'state':'no action','note':'','expected':0}).encode()
+        def post(headers):
+            return urlopen(Request(origin+'/api/decision',data=data,headers=headers),timeout=5)
+        try:
+            for headers in ({'Content-Type':'application/json'},{'Content-Type':'application/json','Origin':'https://example.invalid','X-Review-Token':self.store.token}):
+                with self.assertRaises(HTTPError) as caught:post(headers)
+                self.assertEqual(caught.exception.code,403)
+            headers={'Content-Type':'application/json','Origin':origin,'X-Review-Token':self.store.token}
+            with post(headers) as response:self.assertEqual(response.status,200)
+            with self.assertRaises(HTTPError) as caught:post(headers)
+            self.assertEqual(caught.exception.code,409)
+        finally:server.shutdown();server.server_close();t.join()
