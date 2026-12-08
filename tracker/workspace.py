@@ -50,7 +50,8 @@ class Store:
                 self.summary['ranking_available']=True
                 self.summary['models']=doc['per_indicator']
             else:
-                self.summary['benchmark']=doc.get('macro_average',{})
+                if doc.get('snapshot_sha256')==[r['sha256'] for r in data['releases']]:
+                    self.summary['benchmark']=doc.get('macro_average',{})
         self.db.commit()
 
     def add(self,view,records):
