@@ -9,6 +9,7 @@ on:
       - tests/test_contextual.py
       - tests/test_temporal.py
       - tests/temporal_browser.py
+      - tests/analyst_journey.py
       - tracker/workspace.py
       - tracker/journal.py
       - web/workspace.html
@@ -93,6 +94,8 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Validate six-release workspace
         run: PYTHONPATH=. python tests/temporal_browser.py
+      - name: Execute realistic analyst case-study tasks
+        run: PYTHONPATH=. python tests/analyst_journey.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -101,4 +104,5 @@ jobs:
             artifacts/historical-*.json
             artifacts/temporal.json
             artifacts/contextual.json
+            artifacts/analyst-journey.json
             artifacts/screenshots/
