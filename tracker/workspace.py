@@ -59,8 +59,9 @@ class Store:
         overview['economies']=top
         self.summary['overview']=overview
         self.add('revisions',data['changes'])
-        self.summary['indicators']=sorted({x['indicator'] for x in data['changes']})
-        self.summary['economies']=sorted({x['economy'] for x in data['changes']})
+        self.summary['indicators']=history_options['indicators']
+        self.summary['economies']=history_options['economies']
+        self.summary['unchanged_pair']=not data['changes']
         self.summary['statuses']=sorted(data['counts'].keys()-{'unchanged'})
         self.summary['economy_classification']={}
         self.summary['metadata_available']=False

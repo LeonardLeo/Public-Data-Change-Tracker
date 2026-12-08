@@ -1,0 +1,32 @@
+name: Verify clean acquisition of original workbooks
+on:
+  push:
+    branches: [development/wdi-archive-ingestion]
+    paths: [tracker/bootstrap.py, tests/test_bootstrap.py, .github/workflows/wdi-bootstrap.yml]
+permissions:
+  contents: read
+jobs:
+  clean-acquisition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p test_bootstrap.py -v
+      - name: Download into an empty directory
+        run: python -m tracker.bootstrap --directory /tmp/wdi-clean
+      - name: Reproduce the reference import using downloaded files
+        run: |
+          python -m tracker.wdi /tmp/wdi-clean/WDI_excel_2025_01_28/WDIEXCEL.xlsx 2025-01-28 https://databank.worldbank.org/data/download/Archive/WDI_excel_2025_01_28.zip
+          python -m tracker.wdi /tmp/wdi-clean/WDI_excel_2025_12_19/WDIEXCEL.xlsx 2025-12-19 https://databank.worldbank.org/data/download/Archive/WDI_excel_2025_12_19.zip
+          python - <<'PY'
+          from tracker.core import connect,compare
+          with connect('releases.sqlite') as db:
+              result=compare(db,'2025-01-28','2025-12-19')
+              assert result['counts']=={'unchanged':103323,'revised':59664,'value filled':7121,'value withdrawn':132,'added record':2660},result['counts']
+              assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+              print('Reference observation counts reproduced from fresh acquisitions.')
+          PY
