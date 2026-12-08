@@ -151,7 +151,7 @@ class Store:
         if view not in ('revisions','metadata','ranking','patterns','annotations'): raise ValueError('Unknown view')
         get=lambda k,default='':params.get(k,[default])[0]
         offset=int(get('offset','0')); limit=int(get('limit','25'))
-        if offset<0 or not 1<=limit<=100: raise ValueError('Invalid page')
+        if not 0<=offset<=1_000_000_000 or not 1<=limit<=100: raise ValueError('Invalid page')
         where=['view=?']; args=[view]
         for key in ('economy','indicator','status'):
             value=get(key)
@@ -185,6 +185,7 @@ class Store:
 def handler_for(store):
     html=(Path(__file__).resolve().parent.parent/'web'/'workspace.html').read_bytes()
     class Handler(BaseHTTPRequestHandler):
+        timeout=15
         def send(self,status,kind,payload):
             self.send_response(status);self.send_header('Content-Type',kind)
             self.send_header('Content-Length',str(len(payload)));self.send_header('Cache-Control','no-store')
@@ -192,15 +193,19 @@ def handler_for(store):
             self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'")
             self.end_headers();self.wfile.write(payload)
         def local_host(self):
-            return self.headers.get('Host') in (f'127.0.0.1:{self.server.server_port}',f'localhost:{self.server.server_port}')
+            hosts=self.headers.get_all('Host',[])
+            return len(hosts)==1 and hosts[0] in (f'127.0.0.1:{self.server.server_port}',f'localhost:{self.server.server_port}')
         def do_POST(self):
             if not self.local_host() or self.headers.get('Origin')!='http://'+self.headers.get('Host','') or not secrets.compare_digest(self.headers.get('X-Review-Token',''),store.token):
                 self.send(403,'application/json',b'{"error":"Forbidden"}');return
             if self.path!='/api/decision':self.send(404,'text/plain',b'Not found');return
             try:
+                if self.headers.get('Transfer-Encoding') or len(self.headers.get_all('Content-Length',[]))!=1:raise ValueError('Invalid body framing')
                 n=int(self.headers.get('Content-Length','0'))
                 if not 0<n<=8192 or self.headers.get_content_type()!='application/json':raise ValueError('Invalid body')
-                doc=json.loads(self.rfile.read(n))
+                raw=self.rfile.read(n)
+                if len(raw)!=n:raise ValueError('Incomplete body')
+                doc=json.loads(raw)
                 if not isinstance(doc,dict):raise ValueError('Invalid body')
                 result=store.save_decision(doc.get('key'),doc.get('state'),doc.get('note'),doc.get('expected'))
                 self.send(200,'application/json',json.dumps(result).encode())
@@ -208,13 +213,16 @@ def handler_for(store):
             except (ValueError,TypeError,UnicodeError):self.send(400,'application/json',b'{"error":"Invalid decision; check state and note"}')
         def do_GET(self):
             if not self.local_host():self.send(403,'text/plain',b'Forbidden');return
-            url=urlsplit(self.path)
             try:
+                if len(self.path)>4096:raise ValueError('Request target too long')
+                url=urlsplit(self.path)
+                params=parse_qs(url.query,max_num_fields=16)
+                if any(len(values)!=1 for values in params.values()):raise ValueError('Repeated parameters')
                 if url.path=='/': self.send(200,'text/html; charset=utf-8',html);return
                 if url.path=='/api/summary': data=store.summary
-                elif url.path=='/api/decision':data=store.decision(parse_qs(url.query).get('key',[''])[0])
-                elif url.path=='/api/history': data=store.history(parse_qs(url.query))
-                elif url.path.startswith('/api/review/'): data=store.query(url.path.split('/')[-1],parse_qs(url.query))
+                elif url.path=='/api/decision':data=store.decision(params.get('key',[''])[0])
+                elif url.path=='/api/history': data=store.history(params)
+                elif url.path.startswith('/api/review/'): data=store.query(url.path.split('/')[-1],params)
                 else: self.send(404,'text/plain',b'Not found');return
                 self.send(200,'application/json',json.dumps(data,allow_nan=False).encode())
             except (ValueError,IndexError):

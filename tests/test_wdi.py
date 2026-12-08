@@ -41,3 +41,11 @@ class ArchiveTests(unittest.TestCase):
         p=self.book('a.xlsx');z=self.root/'a.zip'
         with ZipFile(z,'w') as f:f.write(p,'a.xlsx');f.write(p,'b.xlsx')
         with self.assertRaises(ValueError):self.add(z)
+
+    def test_failed_import_can_be_retried(self):
+        a=self.book('invalid.xlsx',values=(1,'not numeric'))
+        with self.assertRaises(ValueError):self.add(a)
+        for table in ('releases','observations','wdi_series','wdi_manifest'):
+            self.assertEqual(self.db.execute('SELECT count(*) FROM '+table).fetchone()[0],0)
+        valid=self.book('valid.xlsx',values=(1,2))
+        self.assertEqual(self.add(valid)['observations'],2)
