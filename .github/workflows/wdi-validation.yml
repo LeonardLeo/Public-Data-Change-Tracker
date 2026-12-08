@@ -59,6 +59,8 @@ jobs:
           PY
       - name: Controlled fault benchmark
         run: python -m tracker.benchmark 2025-01-28 2025-12-19
+      - name: Fit and evaluate BuildML revision clusters
+        run: python -m tracker.patterns 2025-01-28 2025-12-19
       - name: Measure bounded workspace queries
         run: python -m tracker.performance 2025-01-28 2025-12-19
       - name: Install browser testing tools
@@ -77,5 +79,6 @@ jobs:
             artifacts/ranking.json
             artifacts/benchmark.json
             artifacts/performance.json
+            artifacts/patterns.json
             artifacts/screenshots/
             comparison.html
