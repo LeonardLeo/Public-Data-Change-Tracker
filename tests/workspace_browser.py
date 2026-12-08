@@ -21,6 +21,15 @@ def main():
                 page.on('pageerror',lambda e:errors.append(str(e)))
                 page.goto(url)
                 expect(page.locator('#heatmap tbody tr')).to_have_count(10)
+                if width<=950:
+                    page.locator('.overview-tabs [data-focus=magnitude]').click()
+                    expect(page.locator('#magnitude-bars')).to_be_visible()
+                    expect(page.locator('#heatmap')).to_be_hidden()
+                    page.locator('.overview-tabs [data-focus=economies]').click()
+                    expect(page.locator('#economy-bars')).to_be_visible()
+                    expect(page.locator('#magnitude-bars')).to_be_hidden()
+                    page.locator('.overview-tabs [data-focus=prevalence]').click()
+                    expect(page.locator('#heatmap')).to_be_visible()
                 page.screenshot(path=out/f'{label}-overview.png',full_page=True)
                 cell=page.locator('#heatmap button:not([disabled])').first
                 n=int(cell.get_attribute('title').split(' / ')[0].replace(',',''))
