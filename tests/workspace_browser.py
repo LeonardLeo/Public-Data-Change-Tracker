@@ -1,0 +1,47 @@
+"""Browser checks on the real-data workspace (requires Playwright)."""
+from pathlib import Path
+from threading import Thread
+from http.server import ThreadingHTTPServer
+from playwright.sync_api import sync_playwright, expect
+from tracker.workspace import Store, handler_for
+
+def main():
+    store=Store('releases.sqlite','2025-01-28','2025-12-19','artifacts')
+    assert store.summary['metadata_available'] and store.summary['ranking_available']
+    assert store.summary['benchmark']
+    server=ThreadingHTTPServer(('127.0.0.1',0),handler_for(store))
+    t=Thread(target=server.serve_forever,daemon=True);t.start()
+    url=f'http://127.0.0.1:{server.server_port}'
+    out=Path('artifacts/screenshots');out.mkdir(parents=True,exist_ok=True)
+    try:
+        with sync_playwright() as p:
+            browser=p.chromium.launch()
+            for width,height,label in [(1440,960,'desktop'),(768,1024,'tablet'),(390,844,'mobile')]:
+                page=browser.new_page(viewport={'width':width,'height':height});errors=[]
+                page.on('pageerror',lambda e:errors.append(str(e)))
+                page.goto(url)
+                expect(page.locator('#page')).to_contain_text('of 69,577')
+                expect(page.locator('#tbody tr')).to_have_count(25)
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                page.screenshot(path=out/f'{label}-revisions.png',full_page=True)
+                page.locator('#next').click();expect(page.locator('#page')).to_contain_text('26')
+                page.locator('#q').fill('NO_SUCH_CODE');expect(page.locator('#page')).to_have_text('0 records')
+                page.locator('[data-view=metadata]').click()
+                expect(page.locator('#page')).to_contain_text('of 547')
+                page.locator('#tbody button').first.click()
+                expect(page.locator('#record')).to_contain_text('kind')
+                page.screenshot(path=out/f'{label}-metadata.png',full_page=True)
+                if width<=850:page.locator('#close').click()
+                page.locator('[data-view=ranking]').click()
+                expect(page.locator('#page')).to_contain_text('of 500')
+                page.locator('#tbody button').first.click();expect(page.locator('#record')).to_contain_text('score')
+                page.screenshot(path=out/f'{label}-ranking.png',full_page=True)
+                if width<=850:page.locator('#close').click()
+                page.locator('[data-view=benchmark]').click();expect(page.locator('#scores tr')).to_have_count(3)
+                page.screenshot(path=out/f'{label}-benchmark.png',full_page=True)
+                assert not errors,errors
+                page.close();print(label,'workspace browser checks passed')
+            browser.close()
+    finally:
+        server.shutdown();server.server_close();t.join();store.db.close()
+if __name__=='__main__':main()
