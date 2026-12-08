@@ -187,3 +187,5 @@ raw/
 *.sqlite
 *.sqlite-*
 comparison.html
+
+artifacts/
