@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from .core import compare
+from .overview import build_overview
 
 class Store:
     def __init__(self, source, before, after, artifacts, journal_path=None):
@@ -28,19 +29,27 @@ class Store:
             data=compare(source_db,before,after)
             self.catalog=catalog(source_db,after)
             history_options=options(source_db,self.catalog)
+            overview=build_overview(source_db,before,after,data['changes'])
         self.summary={k:data[k] for k in ('releases','counts','manifests')}
         self.summary['views']={}
         self.summary['decision_token']=self.token
         self.keys=set()
         self.summary['history_releases']=self.catalog
         self.summary['history_options']=history_options
+        # Limit the overview response to the top ten economies per indicator.
+        top={}
+        for item in overview['economies']:
+            group=top.setdefault(item['indicator'],[])
+            if len(group)<10:group.append(item)
+        overview['economies']=top
+        self.summary['overview']=overview
         self.add('revisions',data['changes'])
         self.summary['indicators']=sorted({x['indicator'] for x in data['changes']})
         self.summary['economies']=sorted({x['economy'] for x in data['changes']})
         self.summary['statuses']=sorted(data['counts'].keys()-{'unchanged'})
         self.summary['metadata_available']=False
         self.summary['ranking_available']=False
-        for name in ('metadata','ranking','benchmark','source-check'):
+        for name in ('metadata','ranking','benchmark','patterns','source-check'):
             path=Path(artifacts)/(name+'.json')
             if not path.is_file(): continue
             doc=json.loads(path.read_text())
@@ -70,6 +79,10 @@ class Store:
                     lineage=revisions[(r['economy'],r['indicator'],r['year'])].get('lineage',[])) for r in rows])
                 self.summary['ranking_available']=True
                 self.summary['models']=doc['per_indicator']
+            elif name=='patterns':
+                if doc.get('snapshot_sha256')==[r['sha256'] for r in data['releases']]:
+                    self.summary['patterns']={k:doc[k] for k in ('clusters','eda','holdout_metrics','holdout_seed_stability_ari','train_profiles','test_profiles','limitations')}
+                    self.add('patterns',[dict(row,status=str(row['cluster'])) for row in doc['members']])
             else:
                 if doc.get('snapshot_sha256')==[r['sha256'] for r in data['releases']]:
                     self.summary['benchmark']=doc.get('macro_average',{})
@@ -108,7 +121,7 @@ class Store:
         self.summary['views'][view]=len(records)
 
     def query(self,view,params):
-        if view not in ('revisions','metadata','ranking'): raise ValueError('Unknown view')
+        if view not in ('revisions','metadata','ranking','patterns'): raise ValueError('Unknown view')
         get=lambda k,default='':params.get(k,[default])[0]
         offset=int(get('offset','0')); limit=int(get('limit','25'))
         if offset<0 or not 1<=limit<=100: raise ValueError('Invalid page')
@@ -116,6 +129,11 @@ class Store:
         for key in ('economy','indicator','status'):
             value=get(key)
             if value: where.append(key+'=?');args.append(value)
+        decade=get('decade')
+        if decade:
+            if view!='revisions' or not decade.isdigit() or not 1800<=int(decade)<=2200 or int(decade)%10:raise ValueError('Invalid decade')
+            where.append("CAST(json_extract(payload,'$.year') AS INTEGER) BETWEEN ? AND ?")
+            args.extend([int(decade),int(decade)+9])
         q=get('q').lower().strip()
         if len(q)>100: raise ValueError('Search too long')
         if q: where.append('instr(search,?)>0');args.append(q)
