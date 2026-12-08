@@ -76,6 +76,17 @@ The benchmark perturbs a fixed random 10% sample of held-out revisions using art
 
 In the first [completed benchmark experiment](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/47968709842), BuildML and direct scikit-learn Isolation Forest both achieved macro average precision of 0.8282 and ROC AUC of 0.9513. The magnitude baseline achieved 0.8432 and 0.9528, respectively. The simpler baseline was stronger on these magnitude-oriented injected faults. The browser stage of that run identified a mobile layout defect.
 
-Real-data browser checks and screenshots are generated in GitHub Actions; see the workflow artifacts. The historical explorer has access to the two currently imported source releases; further releases are required for temporal model validation.
+Real-data browser checks and screenshots are generated in GitHub Actions; see the workflow artifacts. The default two-release validation remains reproducible. Four additional archives have also passed the separate [historical ingestion workflow](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/47970288836), giving six compatible releases and 1,034,740 stored observation records (including missing entries and repeated vintage keys).
+
+To expand a local database after importing the original pair:
+
+```bash
+python -m tracker.archive_catalog
+python -m tracker.temporal
+```
+
+The chronological experiment fits detectors on four adjacent earlier release comparisons and reserves the final December 2025–April 2026 comparison for testing. Three controlled perturbation scenarios (spikes, decimal shifts and reversal of revision direction) are evaluated separately. The additional median/MAD baseline learns its centre and scale from earlier revisions only. This experiment is about reviewing observed revisions after publication, not predicting future statistics. Its seeded labels are not genuine error labels, and repeated economy/year keys may appear across vintages.
+
+The full six-release database is rebuilt locally or on the historical workflow runner. Downloaded source archives are not added to the repository.
 
 Browser smoke tests require Playwright and Chromium. Run `python tests/browser_check.py` after generating the demo, or set CHROMIUM_PATH to use an existing Chromium installation.
