@@ -1,1 +1,1 @@
-Screenshots from verified browser run 48037956994, source commit ffd2e28265e0a1ae9252f89624a1d5e077bf2ab1.
+Screenshots from verified browser run 48042450748, source commit 1a764eb0ede97e985832504a560c032822092389.
