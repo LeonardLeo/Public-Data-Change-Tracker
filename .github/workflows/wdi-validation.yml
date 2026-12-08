@@ -35,6 +35,8 @@ jobs:
               assert len(result['changes']) == sum(v for k,v in result['counts'].items() if k != 'unchanged')
               print('Snapshot integrity and comparison reconciliation passed.')
           PY
+      - name: Independently verify source cells
+        run: python -m tracker.verify 2025-01-28 2025-12-19 data/WDI_excel_2025_01_28/WDIEXCEL.xlsx data/WDI_excel_2025_12_19/WDIEXCEL.xlsx
       - name: Compare archived metadata
         run: python -m tracker.metadata 2025-01-28 2025-12-19 data/WDI_excel_2025_01_28/WDIEXCEL.xlsx data/WDI_excel_2025_12_19/WDIEXCEL.xlsx
       - name: Install pinned BuildML source
@@ -59,6 +61,7 @@ jobs:
         with:
           name: wdi-review-evidence
           path: |
+            artifacts/source-check.json
             artifacts/metadata.json
             artifacts/ranking.json
             comparison.html
