@@ -19,7 +19,9 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - name: Audit tracked repository presentation
         run: python tests/repository_audit.py
-      - name: Validate uploaded WDI workbooks
+      - name: Acquire fingerprint-verified reference workbooks
+        run: python -m tracker.bootstrap
+      - name: Validate reference WDI workbooks
         run: |
           python -m tracker.wdi data/WDI_excel_2025_01_28/WDIEXCEL.xlsx 2025-01-28 https://databank.worldbank.org/data/download/Archive/WDI_excel_2025_01_28.zip
           python -m tracker.wdi data/WDI_excel_2025_12_19/WDIEXCEL.xlsx 2025-12-19 https://databank.worldbank.org/data/download/Archive/WDI_excel_2025_12_19.zip

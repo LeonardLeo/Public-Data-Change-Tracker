@@ -21,6 +21,8 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -p test_reserved.py -v
+      - name: Acquire fingerprint-verified reference workbooks
+        run: python -m tracker.bootstrap
       - name: Import the two existing snapshots
         run: |
           python -m tracker.wdi data/WDI_excel_2025_01_28/WDIEXCEL.xlsx 2025-01-28 https://databank.worldbank.org/data/download/Archive/WDI_excel_2025_01_28.zip
