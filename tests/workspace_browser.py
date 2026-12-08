@@ -58,6 +58,16 @@ def main():
                 page.screenshot(path=out/f'{label}-revisions.png',full_page=True)
                 with page.expect_download() as dl: page.locator('#page-export').click()
                 assert dl.value.suggested_filename=='revisions-page.json'
+                page.locator('#sort').select_option('magnitude')
+                expect(page.locator('#page')).to_contain_text('of 59,664')
+                expect(page.locator('#status')).to_have_value('revised')
+                with page.expect_download() as sorted_dl:page.locator('#page-export').click()
+                import json
+                ranked=json.loads(Path(sorted_dl.value.path()).read_text())['rows']
+                assert all(r['status']=='revised' for r in ranked)
+                assert [r['relative_magnitude'] for r in ranked]==sorted((r['relative_magnitude'] for r in ranked),reverse=True)
+                page.locator('[data-view=revisions]').click()
+                expect(page.locator('#page')).to_contain_text('of 69,577')
                 page.locator('#next').click();expect(page.locator('#page')).to_contain_text('26')
                 page.locator('#q').fill('NO_SUCH_CODE');expect(page.locator('#page')).to_have_text('0 records')
                 page.locator('[data-view=metadata]').click()

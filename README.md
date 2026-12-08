@@ -30,7 +30,7 @@ The [Nigeria case study](docs/nigeria-life-expectancy.md) follows the published 
 
 ## Research workspace
 
-The overview links to a paginated observation register. Analysts can compare revisions by economy, indicator and observation decade, inspect the archived source rows, and save decisions in a separate local journal. The release-history view reconstructs the latest imported vintage available by a selected publication date.
+The overview links to a paginated observation register. Choose Largest relative changes to review numeric revisions by absolute symmetric change, using 2 × |new − old| / (|old| + |new|). This transparent ordering is available independently of the optional BuildML ranking, which serves as an exploratory alternative. Analysts can compare revisions by economy, indicator and observation decade, inspect the archived source rows, and save decisions in a separate local journal. The release-history view reconstructs the latest imported vintage available by a selected publication date.
 
 Country, Series, Footnote, Country-series and Series-time worksheets are compared when their keys are recognised. For the January to December 2025 comparison, the supplemental annotation audit identified 27,971 changed keys. These include added, removed and amended notes; they are not causal explanations for numerical revisions.
 

@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from .core import compare
-from .overview import build_overview
+from .overview import build_overview,magnitude
 from .review_cache import identity,restore,publish
 
 class Store:
@@ -39,6 +39,7 @@ class Store:
         self.db.execute('CREATE INDEX review_order ON review(view,id)')
         self.db.execute('CREATE INDEX review_filter ON review(view,indicator,status,economy,id)')
         self.db.execute('CREATE INDEX review_economy ON review(view,economy,id)')
+        self.db.execute("CREATE INDEX review_magnitude ON review(view,CAST(json_extract(payload,'$.relative_magnitude') AS REAL) DESC,id)")
         self.db.execute("CREATE INDEX review_decision ON review(json_extract(payload,'$.decision_key'))")
         with closing(readonly(self.source)) as source_db:
             data=compare(source_db,before,after)
@@ -146,6 +147,7 @@ class Store:
         if view in ('revisions','ranking'):
             for r in records:
                 r['decision_key']=record_key(self.summary['releases'],r)
+                if view=='revisions' and r['status']=='revised':r['relative_magnitude']=magnitude(r['old'],r['new'])
         self.db.executemany('INSERT INTO review(view,economy,indicator,status,search,payload) VALUES (?,?,?,?,?,?)',
             ((view,r.get('economy',''),r.get('indicator',''),r.get('status',''),
               ' '.join(str(r.get(k,'')) for k in ('economy','indicator','code','field','year','status')).lower(),
@@ -176,9 +178,13 @@ class Store:
         q=get('q').lower().strip()
         if len(q)>100: raise ValueError('Search too long')
         if q: where.append('instr(search,?)>0');args.append(q)
+        sort=get('sort','source')
+        if sort not in ('source','magnitude') or (sort=='magnitude' and view!='revisions'):raise ValueError('Invalid sort')
+        if sort=='magnitude':where.append("status='revised'")
+        order="CAST(json_extract(payload,'$.relative_magnitude') AS REAL) DESC,id" if sort=='magnitude' else 'id'
         clause=' AND '.join(where)
         count=self.db.execute('SELECT count(*) FROM review WHERE '+clause,args).fetchone()[0]
-        rows=self.db.execute('SELECT payload FROM review WHERE '+clause+' ORDER BY id LIMIT ? OFFSET ?',args+[limit,offset])
+        rows=self.db.execute('SELECT payload FROM review WHERE '+clause+' ORDER BY '+order+' LIMIT ? OFFSET ?',args+[limit,offset])
         payload=[json.loads(r[0]) for r in rows]
         if view not in ('metadata','annotations'):
             for row in payload:
