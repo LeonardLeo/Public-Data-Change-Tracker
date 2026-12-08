@@ -20,6 +20,8 @@ def main():
                     page=browser.new_page(viewport={'width':width,'height':height});errors=[]
                     page.on('pageerror',lambda e:errors.append(str(e)))
                     page.goto(f'http://127.0.0.1:{server.server_port}')
+                    expect(page.locator('#heatmap tbody tr')).to_have_count(10)
+                    page.locator('[data-view=revisions]').click()
                     expect(page.locator('#page')).to_contain_text('69,577')
                     page.locator('[data-view=benchmark]').click()
                     expect(page.locator('#temporal')).to_be_visible()
