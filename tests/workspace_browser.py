@@ -61,6 +61,8 @@ def main():
                 page.locator('#sort').select_option('magnitude')
                 expect(page.locator('#page')).to_contain_text('of 59,664')
                 expect(page.locator('#status')).to_have_value('revised')
+                expect(page.locator('#thead th').nth(6)).to_be_visible()
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                 with page.expect_download() as sorted_dl:page.locator('#page-export').click()
                 import json
                 ranked=json.loads(Path(sorted_dl.value.path()).read_text())['rows']

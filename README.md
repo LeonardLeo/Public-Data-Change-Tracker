@@ -36,7 +36,9 @@ Country, Series, Footnote, Country-series and Series-time worksheets are compare
 
 ![Archived source notes and evidence register](docs/screenshots/desktop-annotations.png)
 
-The uncertainty-bound register compares publisher-reported intervals extracted from changed observation footnotes. It shows additions, removals, overlapping and disjoint bounds alongside the corresponding point estimates and original worksheet references. Interval overlap is descriptive, not a statistical significance test.
+The uncertainty-bound register compares publisher-reported intervals extracted from changed observation footnotes. In the reference pair it found 27,886 relevant observation keys, including 811 disjoint intervals and 4,514 added bounds. It shows additions, removals, overlapping and disjoint bounds alongside the corresponding point estimates and original worksheet references. Interval overlap is descriptive, not a statistical significance test.
+
+The validated analysis is available in the [uncertainty validation run](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48040683913).
 
 The workspace also supports filtered JSON exports and a focused chart navigation on smaller screens. Archived region classifications are used for filtering; missing classifications are not assumed to be aggregates.
 

@@ -71,6 +71,8 @@ jobs:
         run: python -m tracker.review_sample 2025-01-28 2025-12-19
       - name: Prepopulate blinded review source evidence
         run: python -m tracker.review_evidence data/WDI_excel_2025_01_28/WDIEXCEL.xlsx data/WDI_excel_2025_12_19/WDIEXCEL.xlsx
+      - name: Independently reconcile analytical outputs
+        run: PYTHONPATH=. python tests/reconcile_analysis.py
       - name: Measure bounded workspace queries
         run: python -m tracker.performance 2025-01-28 2025-12-19
       - name: Measure concurrent local HTTP queries
@@ -93,6 +95,7 @@ jobs:
             artifacts/source-check.json
             artifacts/metadata.json
             artifacts/uncertainty.json
+            artifacts/analysis-reconciliation.json
             artifacts/ranking.json
             artifacts/benchmark.json
             artifacts/performance.json
