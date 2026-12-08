@@ -24,7 +24,8 @@ def main():
                 page.screenshot(path=out/f'{label}-overview.png',full_page=True)
                 cell=page.locator('#heatmap button:not([disabled])').first
                 n=int(cell.get_attribute('title').split(' / ')[0].replace(',',''))
-                cell.click()
+                cell.focus()
+                cell.press('Enter')
                 expect(page.locator('#status')).to_have_value('revised')
                 expect(page.locator('#page')).to_contain_text('of '+format(n,','))
                 page.locator('[data-view=patterns]').click()

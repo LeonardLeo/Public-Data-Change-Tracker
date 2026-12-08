@@ -63,6 +63,8 @@ jobs:
         run: python -m tracker.patterns 2025-01-28 2025-12-19
       - name: Measure bounded workspace queries
         run: python -m tracker.performance 2025-01-28 2025-12-19
+      - name: Measure concurrent local HTTP queries
+        run: python -m tracker.http_performance 2025-01-28 2025-12-19
       - name: Install browser testing tools
         run: |
           python -m pip install playwright==1.65.3
@@ -79,6 +81,7 @@ jobs:
             artifacts/ranking.json
             artifacts/benchmark.json
             artifacts/performance.json
+            artifacts/http-performance.json
             artifacts/patterns.json
             artifacts/screenshots/
             comparison.html
