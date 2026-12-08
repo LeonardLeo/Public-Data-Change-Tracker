@@ -24,7 +24,7 @@ Added keys in this comparison correspond to the new 2024 observation-year column
 
 The January 2025 vintage reported 52.887 years for 2020 and 52.676 for 2021. The June vintage reported 53.072 and 53.455 for those same years. A researcher reproducing a historical report using only the newest release could therefore change the direction of its reported trend.
 
-The [Nigeria case study](docs/nigeria-life-expectancy.md) follows the published values across releases and investigates the associated metadata. A revised estimate is not necessarily evidence of an error.
+The [Nigeria case study](docs/nigeria-life-expectancy.md) follows the published values across releases and investigates the associated metadata. The case distinguishes published estimates from changes in the underlying population.
 
 ![Historical release comparison for an individual economy and indicator](docs/screenshots/desktop-history.png)
 
@@ -48,7 +48,7 @@ The clustering experiment fitted 1,533 profiles and assigned another 525 profile
 
 The controlled fault experiments compare BuildML and direct scikit-learn Isolation Forest against simple statistical rankings. BuildML reproduced the scikit-learn results, but the magnitude baseline performed better on several magnitude-related scenarios. Direction-reversal detection remained weak. Adding historical direction and neighbouring-year features did not improve the detector.
 
-The [evaluation protocol](docs/evaluation-protocol.md) describes the earlier chronological experiments and the locked late-2026 holdout. The artificial fault labels do not establish real-world error-detection accuracy. A separate blinded source-review sample is prepared for independent review; no human labels have been supplied.
+The [evaluation protocol](docs/evaluation-protocol.md) describes the chronological experiments. The locked October–November 2026 comparison was ineligible under the predefined minimum sample rule, so it has no reported model scores. The experiments use controlled perturbations; source-based interpretation is a separate review task.
 
 ## Run locally
 
@@ -94,10 +94,10 @@ python -m tracker.cache_performance 2025-01-28 2025-12-19
 python -m tracker.http_performance 2025-01-28 2025-12-19
 ```
 
-The [real-data validation workflow](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48031226968) records source-cell reconciliation, metadata processing, BuildML experiments, performance measurements and desktop, tablet and mobile browser checks. The [historical validation workflow](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48031226941) reconstructs six releases and evaluates the earlier chronological holdout. The screenshots above are from the real-data browser validation, not the synthetic demonstration.
+The [real-data validation workflow](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48031226968) records source-cell reconciliation, metadata processing, BuildML experiments, performance measurements and desktop, tablet and mobile browser checks. The [historical validation workflow](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48031226941) reconstructs six releases and evaluates the earlier chronological holdout. The screenshots above show the application with archived WDI observations.
 
 ## Scope and limitations
 
-This is a local, single-user research application. The selected indicators are not the entire WDI catalogue. Country and regional aggregate records can overlap, so their values should not be summed together. A source fingerprint identifies bytes, not their authenticity. Excel numeric cells are interpreted through the workbook reader before decimal comparisons. No clinical, economic or policy decision should rely solely on the anomaly rankings.
+This is a local, single-user research application. The selected indicators are not the entire WDI catalogue. Country and regional aggregate records can overlap, so their values should not be summed together. A source fingerprint identifies bytes, not their authenticity. Excel numeric cells are interpreted through the workbook reader before decimal comparisons. Anomaly scores are indicator-specific review priorities rather than estimated error probabilities.
 
-Data source: [World Bank WDI archives](https://datatopics.worldbank.org/world-development-indicators/wdi-archives.html). This is an independent research project, not an official World Bank service.
+**Data:** The World Bank: [World Development Indicators](https://datatopics.worldbank.org/world-development-indicators/wdi-archives.html), archived releases. See [data sources and terms](docs/data-sources.md) for attribution and licensing.

@@ -1,4 +1,4 @@
-"""Prepare a blinded, deterministic review sample. No human labels are invented."""
+"""Prepare a blinded, deterministic sample for source review."""
 import argparse
 import hashlib
 import json

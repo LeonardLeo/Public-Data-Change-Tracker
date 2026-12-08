@@ -1,4 +1,4 @@
-"""Invented observations; never represent these as World Bank values."""
+"""Generate an example dataset for offline demonstration."""
 import csv
 from pathlib import Path
 from random import Random

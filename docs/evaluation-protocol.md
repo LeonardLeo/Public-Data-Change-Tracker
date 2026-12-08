@@ -2,7 +2,7 @@
 
 The six releases from December 2024 to April 2026 are development data. April 2026 was examined in the temporal experiment and the later contextual ablation, so it is no longer an independent test set.
 
-The World Bank [archive catalogue](https://datatopics.worldbank.org/world-development-indicators/wdi-archives.html) lists later vintages dated [15 July 2026](https://databank.worldbank.org/data/download/Archive/WDI_excel_2026_07_15.zip), [8 October 2026](https://databankfiles.worldbank.org/public/ddpext_download/Archive/WDI_EXCEL_2026_10_08.zip) and [11 November 2026](https://databank.worldbank.org/data/download/Archive/WDI_EXCEL_2026_11_11.zip). These links are identified from the catalogue; the corresponding observation data have not been imported or analysed in the present development work.
+The World Bank [archive catalogue](https://datatopics.worldbank.org/world-development-indicators/wdi-archives.html) lists later vintages dated [15 July 2026](https://databank.worldbank.org/data/download/Archive/WDI_excel_2026_07_15.zip), [8 October 2026](https://databankfiles.worldbank.org/public/ddpext_download/Archive/WDI_EXCEL_2026_10_08.zip) and [11 November 2026](https://databank.worldbank.org/data/download/Archive/WDI_EXCEL_2026_11_11.zip). These links were identified from the catalogue before the evaluation configuration was frozen.
 
 ## Reservation
 
@@ -12,7 +12,7 @@ Before opening the reserved vintage, record the exact commit, indicator scope, i
 
 Synthetic fault experiments measure detection of the injected perturbations only. A separate real-review sample needs source-based analyst annotations, clear ambiguity handling, and ideally independent double review. Neither a high model score nor a changed WDI value is proof of an error.
 
-This document reserves an evaluation period; it does not claim that final evaluation or independent review has been completed.
+The reserved acquisition ran after the configuration was frozen. The result is recorded below.
 
 ## Review sample
 
@@ -31,3 +31,9 @@ Frozen development commit: `12288c97b66d9a3e2adad16248a082402539a1da`. The evalu
 - Results will not be used to tune this model while retaining an independent evaluation claim. This is a later-publication synthetic-fault experiment, not independently labelled real-error detection.
 
 The source-review sample produced 134 records across 45 strata; human reviews are still unfilled.
+
+## Locked evaluation outcome
+
+The [locked run](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/48034205794) successfully acquired and imported all three later archives, but the frozen experiment stopped with `No eligible indicators`. The minimum of 100 training and 100 test numeric revisions per indicator was not relaxed. No average precision or other model metric can be reported for this pair. Acquisition fingerprints were retained. A separate diagnostic audit records the observed counts against the original threshold without fitting or selecting a model. This pair must not be presented as a successful independent validation.
+
+The independent human-review sample is distinct from automated source-cell reconciliation. Automated findings can prefill factual source evidence but cannot be passed off as independent analyst interpretations.
