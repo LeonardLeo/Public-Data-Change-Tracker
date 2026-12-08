@@ -13,3 +13,7 @@ Before opening the reserved vintage, record the exact commit, indicator scope, i
 Synthetic fault experiments measure detection of the injected perturbations only. A separate real-review sample needs source-based analyst annotations, clear ambiguity handling, and ideally independent double review. Neither a high model score nor a changed WDI value is proof of an error.
 
 This document reserves an evaluation period; it does not claim that final evaluation or independent review has been completed.
+
+## Review sample
+
+Run `python -m tracker.review_sample 2025-01-28 2025-12-19` to create a deterministic, stratified sample of changed observations with source references and two blank reviewer forms. The sample does not reveal model scores. Reviewers should work independently, record their source evidence and reconcile disagreements after their first pass. The strata deliberately oversample some change types; do not use an unweighted result to estimate prevalence. No reviewer labels have been supplied.

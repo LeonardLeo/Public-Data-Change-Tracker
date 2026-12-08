@@ -55,7 +55,12 @@ def main():
                 page.locator('#tbody button').first.click()
                 expect(page.locator('#record')).to_contain_text('kind')
                 page.screenshot(path=out/f'{label}-metadata.png',full_page=True)
-                if width<=850:page.locator('#close').click()
+                if width<=850:
+                    expect(page.locator('#detail')).to_have_attribute('aria-modal','true')
+                    expect(page.locator('#close')).to_be_focused()
+                    page.keyboard.press('Escape')
+                    expect(page.locator('#tbody button').first).to_be_focused()
+                    expect(page.locator('#detail')).to_be_hidden()
                 if any(x['comparable'] for x in store.summary.get('annotation_coverage',{}).values()):
                     page.locator('[data-view=annotations]').click()
                     expect(page.locator('#heading')).to_have_text('Archived source notes')

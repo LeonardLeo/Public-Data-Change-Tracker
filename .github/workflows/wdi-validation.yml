@@ -61,6 +61,8 @@ jobs:
         run: python -m tracker.benchmark 2025-01-28 2025-12-19
       - name: Fit and evaluate BuildML revision clusters
         run: python -m tracker.patterns 2025-01-28 2025-12-19
+      - name: Prepare blinded source-review sample
+        run: python -m tracker.review_sample 2025-01-28 2025-12-19
       - name: Measure bounded workspace queries
         run: python -m tracker.performance 2025-01-28 2025-12-19
       - name: Measure concurrent local HTTP queries
@@ -86,5 +88,6 @@ jobs:
             artifacts/http-performance.json
             artifacts/cache-performance.json
             artifacts/patterns.json
+            artifacts/review-sample.json
             artifacts/screenshots/
             comparison.html
