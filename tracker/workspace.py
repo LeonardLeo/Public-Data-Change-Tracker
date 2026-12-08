@@ -41,12 +41,14 @@ class Store:
                 self.summary['metadata_available']=True
             elif name=='ranking':
                 # Validate every ranked value against the exact current snapshot.
-                revisions={(r['economy'],r['indicator'],r['year']):(r['old'],r['new'])
+                revisions={(r['economy'],r['indicator'],r['year']):r
                            for r in data['changes'] if r['status']=='revised'}
                 rows=doc['review_queue']
-                if not all(revisions.get((r['economy'],r['indicator'],r['year']))==(r['old'],r['new']) for r in rows):
+                if not all((r['economy'],r['indicator'],r['year']) in revisions and
+                           all(revisions[(r['economy'],r['indicator'],r['year'])][k]==r[k] for k in ('old','new')) for r in rows):
                     continue
-                self.add('ranking',[dict(r,status='flagged' if r['flag'] else 'review') for r in rows])
+                self.add('ranking',[dict(r,status='flagged' if r['flag'] else 'review',
+                    lineage=revisions[(r['economy'],r['indicator'],r['year'])].get('lineage',[])) for r in rows])
                 self.summary['ranking_available']=True
                 self.summary['models']=doc['per_indicator']
             else:
