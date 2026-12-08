@@ -44,7 +44,7 @@ CSV columns: economy, indicator, year, value. Empty values and two dots represen
 
 ## Current scope
 
-Deterministic comparisons are the source of truth. The current report embeds its changes in HTML; full-volume comparisons will need a paginated query service.
+Deterministic comparisons are the source of truth. The standalone report embeds its changes in HTML. The local review workspace instead returns bounded pages through a read-only query service. The review index is built in memory at startup; it is not yet an out-of-core or multi-user service.
 
 ## Review metadata and unusual revisions
 
@@ -61,6 +61,19 @@ The metadata audit compares the Series and Country worksheets, preserves source 
 
 BuildML is pinned to a source commit. An Isolation Forest is fitted separately for each eligible indicator using disjoint economy-code groups. The held-out review queue contains up to 50 observations per indicator, with model scores and a symmetric-change magnitude baseline. Overlap between the rankings is descriptive, not proof that either finds errors. There are only two source releases, so this is a cross-sectional experiment rather than a historical predictive benchmark. Regional aggregates may overlap constituent economies. Scores must not be compared across different indicators.
 
-The three audit outputs are written under `artifacts/`. The validation workflow uploads them with the comparison report when all checks succeed.
+The audit outputs are written under `artifacts/`. The validation workflow uploads them with the comparison report when all checks succeed.
+
+## Controlled benchmark and review workspace
+
+```bash
+python -m tracker.benchmark 2025-01-28 2025-12-19
+python -m tracker.workspace 2025-01-28 2025-12-19
+```
+
+Open http://127.0.0.1:8000. The workspace provides numerical revisions, metadata changes, BuildML rankings and model evaluation. Queries return at most 100 rows per request. Imported snapshots remain read-only during review.
+
+The benchmark perturbs a fixed random 10% sample of held-out revisions using artificial spikes and decimal shifts, then compares BuildML, direct scikit-learn Isolation Forest and a symmetric-change magnitude ranking. Training data are unmodified, and the economy groups are disjoint. Average precision, ROC AUC, precision and recall at the seeded-fault review budget are reported per indicator and as macro averages. Untouched revisions are not verified error-free records. Results establish performance on this controlled task only, not real-world error detection or future-release accuracy. The two Isolation Forest implementations share a model family.
+
+Real-data browser checks and screenshots are generated in GitHub Actions; see the workflow artifacts.
 
 Browser smoke tests require Playwright and Chromium. Run `python tests/browser_check.py` after generating the demo, or set CHROMIUM_PATH to use an existing Chromium installation.
