@@ -35,3 +35,30 @@ jobs:
               assert len(result['changes']) == sum(v for k,v in result['counts'].items() if k != 'unchanged')
               print('Snapshot integrity and comparison reconciliation passed.')
           PY
+      - name: Compare archived metadata
+        run: python -m tracker.metadata 2025-01-28 2025-12-19 data/WDI_excel_2025_01_28/WDIEXCEL.xlsx data/WDI_excel_2025_12_19/WDIEXCEL.xlsx
+      - name: Install pinned BuildML source
+        run: python -m pip install -r requirements-ml.txt
+      - name: Rank held-out revisions
+        run: python -m tracker.intelligence 2025-01-28 2025-12-19
+      - name: Verify review queue and publish reproducible evidence
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          m=json.loads(Path('artifacts/metadata.json').read_text())
+          r=json.loads(Path('artifacts/ranking.json').read_text())
+          assert m['series']['comparable'], m['series']
+          assert m['series']['earlier_records']==m['series']['later_records']==10
+          assert r['per_indicator']
+          assert len(r['review_queue'])==sum(x['top_k'] for x in r['per_indicator'])
+          assert len({(x['economy'],x['indicator'],x['year']) for x in r['review_queue']})==len(r['review_queue'])
+          print('Metadata and ranking reconciliation passed.')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wdi-review-evidence
+          path: |
+            artifacts/metadata.json
+            artifacts/ranking.json
+            comparison.html
