@@ -59,6 +59,8 @@ jobs:
           PY
       - name: Controlled fault benchmark
         run: python -m tracker.benchmark 2025-01-28 2025-12-19
+      - name: Measure bounded workspace queries
+        run: python -m tracker.performance 2025-01-28 2025-12-19
       - name: Install browser testing tools
         run: |
           python -m pip install playwright==1.65.3
@@ -74,5 +76,6 @@ jobs:
             artifacts/metadata.json
             artifacts/ranking.json
             artifacts/benchmark.json
+            artifacts/performance.json
             artifacts/screenshots/
             comparison.html
