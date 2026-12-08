@@ -44,7 +44,7 @@ CSV columns: economy, indicator, year, value. Empty values and two dots represen
 
 ## Current scope
 
-Deterministic comparisons are the source of truth. The standalone report embeds its changes in HTML. The local review workspace instead returns bounded pages through a read-only query service. The review index is built in memory at startup; it is not yet an out-of-core or multi-user service.
+Deterministic comparisons are the source of truth. The standalone report embeds its changes in HTML. The local review workspace instead returns bounded pages through a read-only query service. By default the review index is built in memory at startup. Use `--cache-directory .review-cache` on the workspace command to reuse an optional on-disk derived index keyed to the exact source database, analysis artifacts and implementation. Cache creation still builds the index in memory; reopening uses the cached read-only index. Close all source writers before caching. The journal is never cached. Delete the derived cache directory to reclaim disk space; this does not delete original releases or decisions.
 
 ## Review metadata and unusual revisions
 
@@ -57,7 +57,7 @@ python -m pip install -r requirements-ml.txt
 python -m tracker.intelligence 2025-01-28 2025-12-19
 ```
 
-The metadata audit compares the Series and Country worksheets, preserves source row numbers and refuses mismatched workbook hashes. It does not infer causes or compare footnotes yet.
+The metadata audit compares the Series and Country worksheets, preserves source row numbers and refuses mismatched workbook hashes. It does not infer causes. Supplemental footnote, series-time and country-series comparisons use recognised composite keys, preserve multiple rows for one key and report unparsed years or unsupported schemas separately.
 
 BuildML is pinned to a source commit. An Isolation Forest is fitted separately for each eligible indicator using disjoint economy-code groups. The held-out review queue contains up to 50 observations per indicator, with model scores and a symmetric-change magnitude baseline. Overlap between the rankings is descriptive, not proof that either finds errors. There are only two source releases, so this is a cross-sectional experiment rather than a historical predictive benchmark. Regional aggregates may overlap constituent economies. Scores must not be compared across different indicators.
 
@@ -93,6 +93,6 @@ The full six-release database is rebuilt locally or on the historical workflow r
 
 For descriptive revision-profile clustering, run `python -m tracker.patterns 2025-01-28 2025-12-19` before starting the workspace. The analysis fits standardization and four KMeans clusters through BuildML on economy-grouped training profiles and evaluates held-out profiles, including stability across initialization seeds. Profiles cover changed numeric series only. Clusters are descriptive and not error labels. The contextual anomaly ablation did not improve the original detector and is retained as a negative result. Downloaded source archives are not added to the repository. The four historical archive fingerprints are pinned to the successful acquisition run; a modified or corrupt cache is rejected. If a download fails, its temporary partial file is removed. Investigate a fingerprint mismatch rather than replacing the recorded snapshot silently.
 
-Run `python -m tracker.http_performance 2025-01-28 2025-12-19` to measure uninstrumented startup, Linux process RSS and concurrent loopback requests. See [evaluation protocol](docs/evaluation-protocol.md) for the reserved late-2026 holdout.
+Run `python -m tracker.http_performance 2025-01-28 2025-12-19` to measure uninstrumented startup, Linux process RSS and concurrent loopback requests. Use `python -m tracker.cache_performance 2025-01-28 2025-12-19` to compare cold and warm index opening with exact query reconciliation. See [evaluation protocol](docs/evaluation-protocol.md) for the reserved late-2026 holdout.
 
 Browser smoke tests require Playwright and Chromium. Run `python tests/browser_check.py` after generating the demo, or set CHROMIUM_PATH to use an existing Chromium installation.

@@ -12,19 +12,34 @@ from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from .core import compare
 from .overview import build_overview
+from .review_cache import identity,restore,publish
 
 class Store:
-    def __init__(self, source, before, after, artifacts, journal_path=None):
-        self.db=sqlite3.connect(':memory:',check_same_thread=False)
-        self.db.execute('CREATE TABLE review (id INTEGER PRIMARY KEY, view TEXT, economy TEXT, indicator TEXT, status TEXT, search TEXT, payload TEXT)')
-        self.db.execute('CREATE INDEX review_order ON review(view,id)')
-        self.db.execute('CREATE INDEX review_filter ON review(view,indicator,status,economy,id)')
-        self.db.execute('CREATE INDEX review_economy ON review(view,economy,id)')
+    def __init__(self, source, before, after, artifacts, journal_path=None, cache_directory=None):
         self.source=Path(source).resolve()
         decision_path=Path(journal_path).resolve() if journal_path else self.source.with_name(self.source.stem+'-decisions.sqlite')
         if decision_path==self.source or (decision_path.exists() and decision_path.samefile(self.source)):raise ValueError('Journal must not be the source database')
         self.journal=Journal(decision_path)
         self.token=secrets.token_urlsafe(32)
+        cache_key=None;cache_path=None
+        if cache_directory is not None:
+            cache_key=identity(self.source,before,after,artifacts)
+            cache_path=Path(cache_directory).resolve()/('review-'+cache_key+'.sqlite')
+            if cache_path in (self.source,decision_path) or (cache_path.exists() and (cache_path.samefile(self.source) or cache_path.samefile(decision_path))):
+                raise ValueError('Cache must be separate from source and journal')
+            cached=restore(cache_path,cache_key)
+            if cached:
+                self.db,self.summary=cached
+                self.summary['decision_token']=self.token
+                self.summary['cache_status']='hit'
+                self.catalog=self.summary['history_releases']
+                return
+        self.db=sqlite3.connect(':memory:',check_same_thread=False)
+        self.db.execute('CREATE TABLE review (id INTEGER PRIMARY KEY, view TEXT, economy TEXT, indicator TEXT, status TEXT, search TEXT, payload TEXT)')
+        self.db.execute('CREATE INDEX review_order ON review(view,id)')
+        self.db.execute('CREATE INDEX review_filter ON review(view,indicator,status,economy,id)')
+        self.db.execute('CREATE INDEX review_economy ON review(view,economy,id)')
+        self.db.execute("CREATE INDEX review_decision ON review(json_extract(payload,'$.decision_key'))")
         with closing(readonly(self.source)) as source_db:
             data=compare(source_db,before,after)
             self.catalog=catalog(source_db,after)
@@ -33,7 +48,7 @@ class Store:
         self.summary={k:data[k] for k in ('releases','counts','manifests')}
         self.summary['views']={}
         self.summary['decision_token']=self.token
-        self.keys=set()
+        self.summary['cache_status']='miss' if cache_path else 'disabled'
         self.summary['history_releases']=self.catalog
         self.summary['history_options']=history_options
         # Limit the overview response to the top ten economies per indicator.
@@ -100,6 +115,10 @@ class Store:
             ids=doc.get('releases',[]); hashes=doc.get('snapshot_sha256',[])
             if len(ids)>=4 and len(ids)==len(hashes) and all(observed.get(k)==v for k,v in zip(ids,hashes)):
                 self.summary['temporal']={k:doc[k] for k in ('training_pairs','test_pair','macro_average','limitations')}
+        if cache_path is not None:
+            if identity(self.source,before,after,artifacts)!=cache_key:
+                self.db.close();raise ValueError('Source or artifacts changed during cache construction')
+            publish(self.db,cache_path,cache_key,self.summary)
 
 
     def history(self,params):
@@ -107,19 +126,21 @@ class Store:
         with closing(readonly(self.source)) as db:
             return history(db,self.catalog,get('economy'),get('indicator'),get('cutoff',self.catalog[-1]['id']),int(get('start','1960')),int(get('end','2025')))
 
+    def has_decision_key(self,key):
+        return isinstance(key,str) and bool(self.db.execute("SELECT 1 FROM review WHERE json_extract(payload,'$.decision_key')=? LIMIT 1",(key,)).fetchone())
+
     def decision(self,key):
-        if key not in self.keys:raise ValueError('Unknown observation')
+        if not self.has_decision_key(key):raise ValueError('Unknown observation')
         return self.journal.get(key)
 
     def save_decision(self,key,state,note,expected):
-        if not isinstance(key,str) or key not in self.keys:raise ValueError('Unknown observation')
+        if not self.has_decision_key(key):raise ValueError('Unknown observation')
         return self.journal.append(key,state,note,expected)
 
     def add(self,view,records):
         if view in ('revisions','ranking'):
             for r in records:
                 r['decision_key']=record_key(self.summary['releases'],r)
-                self.keys.add(r['decision_key'])
         self.db.executemany('INSERT INTO review(view,economy,indicator,status,search,payload) VALUES (?,?,?,?,?,?)',
             ((view,r.get('economy',''),r.get('indicator',''),r.get('status',''),
               ' '.join(str(r.get(k,'')) for k in ('economy','indicator','code','field','year','status')).lower(),
@@ -203,8 +224,8 @@ def handler_for(store):
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('before');p.add_argument('after')
     p.add_argument('--db',default='releases.sqlite');p.add_argument('--artifacts',default='artifacts')
-    p.add_argument('--port',type=int,default=8000);p.add_argument('--journal',default=None);a=p.parse_args()
-    store=Store(a.db,a.before,a.after,a.artifacts,a.journal)
+    p.add_argument('--port',type=int,default=8000);p.add_argument('--journal',default=None);p.add_argument('--cache-directory',default=None);a=p.parse_args()
+    store=Store(a.db,a.before,a.after,a.artifacts,a.journal,a.cache_directory)
     server=ThreadingHTTPServer(('127.0.0.1',a.port),handler_for(store))
     print(f'Workspace: http://127.0.0.1:{a.port}',flush=True)
     try: server.serve_forever()

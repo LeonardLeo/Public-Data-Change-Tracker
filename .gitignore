@@ -189,3 +189,5 @@ raw/
 comparison.html
 
 artifacts/
+
+.review-cache/
