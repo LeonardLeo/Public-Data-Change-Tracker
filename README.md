@@ -70,10 +70,12 @@ python -m tracker.benchmark 2025-01-28 2025-12-19
 python -m tracker.workspace 2025-01-28 2025-12-19
 ```
 
-Open http://127.0.0.1:8000. The workspace provides numerical revisions, metadata changes, BuildML rankings and model evaluation. Queries return at most 100 rows per request. Imported snapshots remain read-only during review.
+Open http://127.0.0.1:8000. The workspace provides numerical revisions, metadata changes, BuildML rankings, release history and model evaluation. Select an economy, indicator and as-of date to compare the latest compatible imported vintages. History includes up to 12 releases and 151 observation years; missing and absent values remain distinct. The date selects the latest available imported release, not a reconstruction of intervening unpublished releases. Export the current filtered page or the selected historical series as JSON, including release identities and source fingerprints. Queries return at most 100 rows per request. Imported snapshots remain read-only during review.
 
 The benchmark perturbs a fixed random 10% sample of held-out revisions using artificial spikes and decimal shifts, then compares BuildML, direct scikit-learn Isolation Forest and a symmetric-change magnitude ranking. Training data are unmodified, and the economy groups are disjoint. Average precision, ROC AUC, precision and recall at the seeded-fault review budget are reported per indicator and as macro averages. Untouched revisions are not verified error-free records. Results establish performance on this controlled task only, not real-world error detection or future-release accuracy. The two Isolation Forest implementations share a model family.
 
-Real-data browser checks and screenshots are generated in GitHub Actions; see the workflow artifacts.
+In the first [completed benchmark experiment](https://github.com/LeonardLeo/Public-Data-Change-Tracker/actions/runs/47968709842), BuildML and direct scikit-learn Isolation Forest both achieved macro average precision of 0.8282 and ROC AUC of 0.9513. The magnitude baseline achieved 0.8432 and 0.9528, respectively. The simpler baseline was stronger on these magnitude-oriented injected faults. The browser stage of that run identified a mobile layout defect.
+
+Real-data browser checks and screenshots are generated in GitHub Actions; see the workflow artifacts. The historical explorer has access to the two currently imported source releases; further releases are required for temporal model validation.
 
 Browser smoke tests require Playwright and Chromium. Run `python tests/browser_check.py` after generating the demo, or set CHROMIUM_PATH to use an existing Chromium installation.
