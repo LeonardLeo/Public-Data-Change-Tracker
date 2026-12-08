@@ -20,3 +20,15 @@ class MetadataTests(unittest.TestCase):
     def test_missing_sheet(self):
         r=read_table(Workbook(),'series',{'I'},{'series code'})
         self.assertFalse(compare_tables(r,self.table('a'))['comparable'])
+
+class ClassificationTests(unittest.TestCase):
+    def test_blank_region_not_assumed_aggregate(self):
+        from tracker.metadata import classify_country
+        table={'available':True,'rows':{
+            'AAA':{'row':2,'values':{'region':'Europe','income group':'High income'}},
+            'BBB':{'row':3,'values':{'region':None}},
+            'CCC':{'row':4,'values':{'region':'Aggregates'}}}}
+        result=classify_country(table)
+        self.assertEqual(result['AAA']['scope'],'region assigned')
+        self.assertEqual(result['BBB']['scope'],'unclassified')
+        self.assertEqual(result['CCC']['scope'],'aggregate')

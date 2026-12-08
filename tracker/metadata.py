@@ -59,6 +59,16 @@ def compare_tables(a,b):
             'earlier_records':len(a['rows']),'later_records':len(b['rows']),
             'earlier_fields':a['fields'],'later_fields':b['fields'],'changes':changes}
 
+def classify_country(table):
+    """Archived region assignment; blank region does not prove aggregate status."""
+    if not table['available']:return {}
+    output={}
+    for code,row in table['rows'].items():
+        fields=row['values'];region=fields.get('region');income=fields.get('income group')
+        scope='aggregate' if normalize(region) in ('aggregate','aggregates') else 'region assigned' if region else 'unclassified'
+        output[code]={'scope':scope,'region':region,'income_group':income,'source_row':row['row']}
+    return output
+
 def audit(db,before,after,earlier_path,later_path):
     if before>=after: raise ValueError('Release order is invalid')
     tables=[]
@@ -79,6 +89,7 @@ def audit(db,before,after,earlier_path,later_path):
     return {'releases':[before,after],'workbook_sha256':[a['sha256'],b['sha256']],
             'series':compare_tables(a['series'],b['series']),
             'country':compare_tables(a['country'],b['country']),
+            'country_classification':{'earlier':classify_country(a['country']),'later':classify_country(b['country'])},
             'limitations':'Text differences are not proof of methodology changes. Footnote, series-time and country-series tables are not compared. Whitespace and case-only differences are ignored.'}
 
 def main():

@@ -47,6 +47,7 @@ class Store:
         self.summary['indicators']=sorted({x['indicator'] for x in data['changes']})
         self.summary['economies']=sorted({x['economy'] for x in data['changes']})
         self.summary['statuses']=sorted(data['counts'].keys()-{'unchanged'})
+        self.summary['economy_classification']={}
         self.summary['metadata_available']=False
         self.summary['ranking_available']=False
         for name in ('metadata','ranking','benchmark','patterns','source-check'):
@@ -66,6 +67,7 @@ class Store:
                          for table in ('series','country') for r in doc[table]['changes']]
                 self.add('metadata',records)
                 self.summary['metadata_available']=True
+                self.summary['economy_classification']=doc.get('country_classification',{}).get('later',{})
             elif name=='ranking':
                 if doc.get('snapshot_sha256')!=[r['sha256'] for r in data['releases']]: continue
                 # Validate every ranked value against the exact current snapshot.
@@ -129,6 +131,13 @@ class Store:
         for key in ('economy','indicator','status'):
             value=get(key)
             if value: where.append(key+'=?');args.append(value)
+        scope=get('scope')
+        if scope:
+            if scope not in ('aggregate','region assigned','unclassified') or view=='metadata':raise ValueError('Invalid economy scope')
+            classified=self.summary['economy_classification']
+            codes=[code for code in self.summary['economies'] if classified.get(code,{}).get('scope','unclassified')==scope]
+            if not codes:return {'total':0,'offset':offset,'limit':limit,'rows':[]}
+            where.append('economy IN ('+','.join('?' for _ in codes)+')');args.extend(codes)
         decade=get('decade')
         if decade:
             if view!='revisions' or not decade.isdigit() or not 1800<=int(decade)<=2200 or int(decade)%10:raise ValueError('Invalid decade')
@@ -140,7 +149,13 @@ class Store:
         clause=' AND '.join(where)
         count=self.db.execute('SELECT count(*) FROM review WHERE '+clause,args).fetchone()[0]
         rows=self.db.execute('SELECT payload FROM review WHERE '+clause+' ORDER BY id LIMIT ? OFFSET ?',args+[limit,offset])
-        return {'total':count,'offset':offset,'limit':limit,'rows':[json.loads(r[0]) for r in rows]}
+        payload=[json.loads(r[0]) for r in rows]
+        if view!='metadata':
+            for row in payload:
+                classification=self.summary['economy_classification'].get(row.get('economy'),{})
+                row['economy_scope']=classification.get('scope','unclassified')
+                row['region']=classification.get('region')
+        return {'total':count,'offset':offset,'limit':limit,'rows':payload}
 
 def handler_for(store):
     html=(Path(__file__).resolve().parent.parent/'web'/'workspace.html').read_bytes()
