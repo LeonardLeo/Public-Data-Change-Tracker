@@ -79,6 +79,7 @@ def run(result,seed=42):
     methods=['buildml','sklearn','magnitude']
     macro={m:{k:sum(r[m][k] for r in outcomes)/len(outcomes) for k in outcomes[0][m]} for m in methods}
     return {'seed':seed,'buildml_version':version('buildml'),'releases':[r['id'] for r in result['releases']],
+            'snapshot_sha256':[r['sha256'] for r in result['releases']],
             'per_indicator':outcomes,'macro_average':macro,
             'limitations':'Controls are unmodified real revisions, not verified error-free records. Positives are artificial spikes or decimal shifts, not confirmed WDI errors. One release pair; no temporal generalisation. Direct sklearn is an implementation comparator using the same model family, not an independent algorithm.'}
 
