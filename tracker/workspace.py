@@ -16,6 +16,7 @@ class Store:
     def __init__(self, source, before, after, artifacts, journal_path=None):
         self.db=sqlite3.connect(':memory:',check_same_thread=False)
         self.db.execute('CREATE TABLE review (id INTEGER PRIMARY KEY, view TEXT, economy TEXT, indicator TEXT, status TEXT, search TEXT, payload TEXT)')
+        self.db.execute('CREATE INDEX review_order ON review(view,id)')
         self.db.execute('CREATE INDEX review_filter ON review(view,indicator,status,economy,id)')
         self.db.execute('CREATE INDEX review_economy ON review(view,economy,id)')
         self.source=Path(source).resolve()
@@ -57,6 +58,7 @@ class Store:
                 self.add('metadata',records)
                 self.summary['metadata_available']=True
             elif name=='ranking':
+                if doc.get('snapshot_sha256')!=[r['sha256'] for r in data['releases']]: continue
                 # Validate every ranked value against the exact current snapshot.
                 revisions={(r['economy'],r['indicator'],r['year']):r
                            for r in data['changes'] if r['status']=='revised'}
