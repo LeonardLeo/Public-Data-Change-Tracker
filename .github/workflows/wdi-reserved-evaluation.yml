@@ -1,4 +1,4 @@
-name: Locked late-2026 evaluation
+name: Locked late-2026 eligibility audit
 on:
   push:
     branches: [development/wdi-archive-ingestion]
@@ -34,10 +34,10 @@ jobs:
           mkdir -p artifacts/reserved
           python -m pip freeze > artifacts/reserved/environment.txt
           git rev-parse HEAD > artifacts/reserved/evaluation-commit.txt
-      - name: Open reserved archives and evaluate without retuning
-        run: python -m tracker.reserved
+      - name: Reproduce locked acquisition and audit eligibility without model fitting
+        run: python -m tracker.reserved --eligibility-only
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: locked-late-2026-evaluation
+          name: locked-late-2026-eligibility
           path: artifacts/reserved/
