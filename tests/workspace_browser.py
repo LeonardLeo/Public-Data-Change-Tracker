@@ -20,6 +20,12 @@ def main():
                 page=browser.new_page(viewport={'width':width,'height':height});errors=[]
                 page.on('pageerror',lambda e:errors.append(str(e)))
                 page.goto(url)
+                expect(page.locator('#heatmap tbody tr')).to_have_count(10)
+                page.screenshot(path=out/f'{label}-overview.png',full_page=True)
+                page.locator('#heatmap button:not([disabled])').first.click()
+                expect(page.locator('#status')).to_have_value('revised')
+                expect(page.locator('#page')).not_to_have_text('0 records')
+                page.locator('[data-view=revisions]').click()
                 expect(page.locator('#page')).to_contain_text('of 69,577')
                 expect(page.locator('#tbody tr')).to_have_count(25)
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), page.evaluate('({width:innerWidth,scroll:document.documentElement.scrollWidth})')
