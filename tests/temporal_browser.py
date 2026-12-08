@@ -23,6 +23,7 @@ def main():
                     expect(page.locator('#page')).to_contain_text('69,577')
                     page.locator('[data-view=benchmark]').click()
                     expect(page.locator('#temporal')).to_be_visible()
+                    expect(page.locator('#controlled-benchmark')).to_be_hidden()
                     expect(page.locator('#temporal-period')).to_contain_text('2026-04-09')
                     for scenario in ('spike','decimal_shift','sign_reversal'):
                         page.locator('#fault-scenario').select_option(scenario)
