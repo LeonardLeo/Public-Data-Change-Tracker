@@ -36,6 +36,12 @@ jobs:
           git rev-parse HEAD > artifacts/reserved/evaluation-commit.txt
       - name: Reproduce locked acquisition and audit eligibility without model fitting
         run: python -m tracker.reserved --eligibility-only
+      - name: Install browser testing tools
+        run: |
+          python -m pip install playwright==1.65.3
+          python -m playwright install --with-deps chromium
+      - name: Exercise real unchanged-release workspace
+        run: PYTHONPATH=. python tests/no_change_browser.py --real
       - uses: actions/upload-artifact@v4
         if: always()
         with:

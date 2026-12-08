@@ -4,6 +4,7 @@ on:
     branches: [development/wdi-archive-ingestion]
     paths:
       - tracker/archive_catalog.py
+      - tracker/bootstrap.py
       - tracker/temporal.py
       - tracker/contextual.py
       - tests/test_contextual.py

@@ -81,6 +81,8 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Exercise real-data review workspace
         run: PYTHONPATH=. python tests/workspace_browser.py
+      - name: Exercise unchanged-release negative control
+        run: PYTHONPATH=. python tests/no_change_browser.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -99,6 +101,7 @@ jobs:
             artifacts/review-evidence.json
             artifacts/repository-audit.json
             artifacts/screenshots/
+            artifacts/negative-control/
             comparison.html
 
   refresh-screenshots:
@@ -122,7 +125,7 @@ jobs:
             exit 0
           fi
           mkdir -p docs/screenshots
-          for name in desktop-overview desktop-history desktop-annotations desktop-patterns mobile-overview; do
+          for name in desktop-overview desktop-history desktop-annotations desktop-patterns desktop-uncertainty mobile-overview; do
             cp "/tmp/wdi-verified/artifacts/screenshots/$name.png" "docs/screenshots/$name.png"
           done
           printf 'Screenshots from verified browser run %s, source commit %s.\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > docs/screenshots/README.md
