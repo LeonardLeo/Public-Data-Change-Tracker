@@ -61,11 +61,12 @@ jobs:
         run: python -m tracker.benchmark 2025-01-28 2025-12-19
       - name: Install browser testing tools
         run: |
-          python -m pip install playwright
+          python -m pip install playwright==1.65.3
           python -m playwright install --with-deps chromium
       - name: Exercise real-data review workspace
         run: PYTHONPATH=. python tests/workspace_browser.py
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: wdi-review-evidence
           path: |
